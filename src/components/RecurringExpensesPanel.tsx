@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { formatPen, toCents } from '../lib/financialSummary'
 import { getRecurringDueDate, getRecurringStatus } from '../lib/recurringExpenses'
 import type { RecurringExpense, RecurringExpensePayment, RecurringPaymentPayload } from '../hooks/useRecurringExpenses'
@@ -108,6 +108,7 @@ function RecurringExpensesPanel({
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [isWorking, setIsWorking] = useState(false)
   const submitRef = useRef(false)
+  const reviewRef = useRef<HTMLElement>(null)
 
   const [year, monthNumber] = month.split('-').map(Number)
   const isBusy = isWorking || isRecordingPayments
@@ -124,6 +125,26 @@ function RecurringExpensesPanel({
     if (!draft) return total + toCents(expense.planned_amount)
     return total + toCents(draft.amount)
   }, 0n)
+
+  useEffect(() => {
+    if (selectedExpenseIds.length === 0) return
+    document.body.classList.add('recurring-payment-active')
+    return () => document.body.classList.remove('recurring-payment-active')
+  }, [selectedExpenseIds.length])
+
+  useEffect(() => {
+    if (!isReviewing) return
+    document.body.classList.add('recurring-review-open')
+    reviewRef.current?.focus()
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isBusy) setIsReviewing(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.body.classList.remove('recurring-review-open')
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [isBusy, isReviewing])
 
   const run = async (operation: () => Promise<string | null>) => {
     if (isBusy) return false
@@ -238,7 +259,7 @@ function RecurringExpensesPanel({
   if (error) return <section className="recurring-panel"><p className="transaction-state error">{error} <button onClick={onRetry}>Reintentar</button></p></section>
 
   return (
-    <section className="recurring-panel">
+    <section className={`recurring-panel${selectedExpenses.length > 0 && !isReviewing ? ' has-selection' : ''}`}>
       <div className="section-heading">
         <div>
           <p className="eyebrow">GASTOS FIJOS MENSUALES</p>
@@ -286,7 +307,7 @@ function RecurringExpensesPanel({
             const isSelected = selectedExpenseIds.includes(expense.id)
 
             return (
-              <article className={`recurring-card${isSelected ? ' selected' : ''}`} key={expense.id}>
+              <article className={`recurring-card${isSelected ? ' selected' : ''}${!expense.is_active ? ' inactive' : ''}`} key={expense.id}>
                 <div className="recurring-main">
                   {canPay && (
                     <label className="recurring-check">
@@ -317,24 +338,34 @@ function RecurringExpensesPanel({
                 <span className={`recurring-status ${status}`}>{status}</span>
                 <div className="recurring-actions">
                   <button className="text-button" disabled={isBusy} onClick={() => { setShowCreate(false); setEditing(expense) }}>Editar</button>
-                  {expense.is_active && (
-                    <button
-                      className="text-button"
-                      disabled={isBusy}
-                      onClick={() => void run(() => onUpdate(expense.id, {
+                  <button
+                    className="text-button"
+                    disabled={isBusy}
+                    onClick={() => void (async () => {
+                      const nextActive = !expense.is_active
+                      const ok = await run(() => onUpdate(expense.id, {
                         name: expense.name,
                         planned_amount: Number(expense.planned_amount),
                         due_day: expense.due_day,
-                        is_active: false,
+                        is_active: nextActive,
                         amount_mode: expense.amount_mode,
-                      }))}
-                    >
-                      Desactivar
-                    </button>
-                  )}
+                      }))
+                      if (ok && !nextActive) {
+                        setSelectedExpenseIds((current) => current.filter((id) => id !== expense.id))
+                        setDrafts((current) => {
+                          const next = { ...current }
+                          delete next[expense.id]
+                          return next
+                        })
+                        if (linkingId === expense.id) setLinkingId(null)
+                      }
+                    })()}
+                  >
+                    {expense.is_active ? 'Desactivar' : 'Reactivar'}
+                  </button>
                   {payment ? (
                     <button className="text-button danger" disabled={isBusy} onClick={() => void run(() => onUnlink(payment.id))}>Desvincular pago</button>
-                  ) : (
+                  ) : expense.is_active ? (
                     <button
                       className="text-button"
                       disabled={isBusy}
@@ -342,9 +373,9 @@ function RecurringExpensesPanel({
                     >
                       Vincular gasto existente
                     </button>
-                  )}
+                  ) : null}
                 </div>
-                {linkingId === expense.id && (
+                {expense.is_active && linkingId === expense.id && (
                   <div className="payment-link">
                     <select value={selectedTransactionId} onChange={(event) => setSelectedTransactionId(event.target.value)} disabled={isBusy}>
                       <option value="">Selecciona un gasto real</option>
@@ -373,90 +404,90 @@ function RecurringExpensesPanel({
       )}
 
       {selectedExpenses.length > 0 && !isReviewing && (
-        <button
-          className="review-payments"
-          disabled={isBusy}
-          onClick={() => { setReviewError(null); setIsReviewing(true) }}
-        >
-          Revisar pagos ({selectedExpenses.length}) · {formatPen(selectedTotal)}
-        </button>
+        <div className="recurring-selection-bar" role="status" aria-live="polite">
+          <div>
+            <strong>{selectedExpenses.length} pago{selectedExpenses.length === 1 ? '' : 's'}</strong>
+            <span>{formatPen(selectedTotal)}</span>
+          </div>
+          <button
+            className="review-payments"
+            disabled={isBusy}
+            onClick={() => { setReviewError(null); setIsReviewing(true) }}
+          >
+            Revisar pagos
+          </button>
+        </div>
       )}
 
       {isReviewing && (
-        <section className="payment-review" aria-labelledby="payment-review-title">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">REVISIÓN</p>
-              <h2 id="payment-review-title">Confirmar pagos</h2>
+        <div className="payment-review-backdrop" role="presentation">
+          <section className="payment-review" ref={reviewRef} role="dialog" aria-modal="true" aria-labelledby="payment-review-title" tabIndex={-1}>
+            <header className="payment-review-header">
+              <button className="payment-review-back" disabled={isBusy} onClick={() => setIsReviewing(false)} aria-label="Volver a obligaciones">‹</button>
+              <div>
+                <p className="eyebrow">REVISIÓN</p>
+                <h2 id="payment-review-title">Confirmar pagos</h2>
+              </div>
+              <span aria-hidden="true" />
+            </header>
+
+            <div className="payment-review-content">
+              <div className="payment-review-summary">
+                <span>{selectedExpenses.length} pago{selectedExpenses.length === 1 ? '' : 's'}</span>
+                <strong>{formatPen(selectedTotal)}</strong>
+              </div>
+              <p className="payment-review-intro">Revisa categoría y fecha. Los importes fijos no se modifican.</p>
+
+              <div className="payment-review-list">
+                {selectedExpenses.map((expense) => {
+                  const draft = drafts[expense.id]
+                  if (!draft) return null
+                  const fixed = expense.amount_mode === 'fixed'
+                  return (
+                    <article className="payment-review-row" key={expense.id}>
+                      <div className="payment-review-head">
+                        <div>
+                          <strong>{expense.name}</strong>
+                          <em className={`recurring-mode${fixed ? '' : ' variable'}`}>{fixed ? 'Fijo' : 'Variable'}</em>
+                        </div>
+                        {fixed ? (
+                          <b className="payment-fixed-amount">{formatPen(toCents(expense.planned_amount))}</b>
+                        ) : (
+                          <label className="payment-variable-amount">
+                            <span>Importe</span>
+                            <span className="payment-amount-input"><i>S/</i><input value={draft.amount} onChange={(event) => updateDraft(expense.id, { amount: event.target.value })} inputMode="decimal" disabled={isBusy} aria-label={`Importe de ${expense.name}`} /></span>
+                          </label>
+                        )}
+                      </div>
+                      <div className="payment-review-fields">
+                        <label>
+                          Categoría
+                          <select value={draft.categoryId} onChange={(event) => updateDraft(expense.id, { categoryId: event.target.value })} disabled={isBusy}>
+                            <option value="">Selecciona categoría</option>
+                            {expenseCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+                          </select>
+                        </label>
+                        <label>
+                          Fecha
+                          <input type="date" value={draft.occurredOn} min={monthBounds.min} max={monthBounds.max} onChange={(event) => updateDraft(expense.id, { occurredOn: event.target.value })} disabled={isBusy} />
+                        </label>
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+
+              {reviewError && <p className="form-error payment-review-error" role="alert">{reviewError}</p>}
             </div>
-            <button className="text-button" disabled={isBusy} onClick={() => setIsReviewing(false)}>Volver</button>
-          </div>
-          <p className="payment-review-intro">Puedes ajustar la categoría y la fecha de cada gasto. Los importes fijos no se modifican.</p>
 
-          <div className="payment-review-list">
-            {selectedExpenses.map((expense) => {
-              const draft = drafts[expense.id]
-              if (!draft) return null
-              const fixed = expense.amount_mode === 'fixed'
-              return (
-                <div className="payment-review-row" key={expense.id}>
-                  <div className="payment-review-head">
-                    <strong>{expense.name}</strong>
-                    <em className={`recurring-mode${fixed ? '' : ' variable'}`}>{fixed ? 'Fijo' : 'Variable'}</em>
-                  </div>
-                  <label>
-                    Importe
-                    <input
-                      value={draft.amount}
-                      onChange={(event) => updateDraft(expense.id, { amount: event.target.value })}
-                      inputMode="decimal"
-                      disabled={fixed || isBusy}
-                      aria-label={`Importe de ${expense.name}`}
-                    />
-                    {fixed && <small>Importe fijo según lo previsto.</small>}
-                  </label>
-                  <label>
-                    Categoría
-                    <select
-                      value={draft.categoryId}
-                      onChange={(event) => updateDraft(expense.id, { categoryId: event.target.value })}
-                      disabled={isBusy}
-                    >
-                      <option value="">Selecciona categoría</option>
-                      {expenseCategories.map((category) => (
-                        <option key={category.id} value={category.id}>{category.name}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Fecha
-                    <input
-                      type="date"
-                      value={draft.occurredOn}
-                      min={monthBounds.min}
-                      max={monthBounds.max}
-                      onChange={(event) => updateDraft(expense.id, { occurredOn: event.target.value })}
-                      disabled={isBusy}
-                    />
-                  </label>
-                </div>
-              )
-            })}
-          </div>
-
-          {reviewError && <p className="form-error" role="alert">{reviewError}</p>}
-
-          <div className="payment-review-actions">
-            <button className="text-button" disabled={isBusy} onClick={() => setIsReviewing(false)}>Cancelar</button>
-            <button
-              className="review-payments"
-              disabled={isBusy || selectedExpenses.length === 0}
-              onClick={() => void confirmBatch()}
-            >
-              {isBusy ? 'Registrando pagos…' : `Confirmar y registrar ${selectedExpenses.length} pago${selectedExpenses.length === 1 ? '' : 's'}`}
-            </button>
-          </div>
-        </section>
+            <footer className="payment-review-actions">
+              <button className="text-button" disabled={isBusy} onClick={() => setIsReviewing(false)}>Volver</button>
+              <button className="review-payments" disabled={isBusy || selectedExpenses.length === 0} onClick={() => void confirmBatch()}>
+                {isBusy ? 'Registrando pagos…' : `Confirmar y registrar ${selectedExpenses.length} pago${selectedExpenses.length === 1 ? '' : 's'}`}
+              </button>
+            </footer>
+          </section>
+        </div>
       )}
 
       {message && <p className="budget-message" role="status">{message}</p>}

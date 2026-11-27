@@ -1,21 +1,35 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import type { User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import type { FinancialSpace } from '../hooks/useSpaces'
 
-type BusyAction = 'create' | 'invite' | 'join' | null
+type BusyAction = 'create' | 'invite' | 'join' | 'profile' | null
+
+type SpaceMember = {
+  user_id: string
+  role: 'owner' | 'member'
+}
 
 type SpacesPanelProps = {
   userId: string
+  userEmail: string
+  displayName: string | null
   spaces: FinancialSpace[]
   selectedSpace: FinancialSpace | null
   isLoading: boolean
   error: string | null
   onRetry: () => void
   onSelectSpace: (spaceId: string) => void
+  onUserUpdated: (user: User) => void
   onSignOut: () => void
 }
 
-function SpacesPanel({ userId, spaces, selectedSpace, isLoading, error, onRetry, onSelectSpace, onSignOut }: SpacesPanelProps) {
+function memberInitials(name: string | null) {
+  if (!name) return '?'
+  return name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+}
+
+function SpacesPanel({ userId, userEmail, displayName, spaces, selectedSpace, isLoading, error, onRetry, onSelectSpace, onUserUpdated, onSignOut }: SpacesPanelProps) {
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [invitationCode, setInvitationCode] = useState<string | null>(null)
@@ -23,6 +37,42 @@ function SpacesPanel({ userId, spaces, selectedSpace, isLoading, error, onRetry,
   const [actionError, setActionError] = useState<string | null>(null)
   const [busyAction, setBusyAction] = useState<BusyAction>(null)
   const [copied, setCopied] = useState(false)
+  const [profileName, setProfileName] = useState(displayName ?? '')
+  const [profileMessage, setProfileMessage] = useState<string | null>(null)
+  const [members, setMembers] = useState<SpaceMember[]>([])
+  const [membersSpaceId, setMembersSpaceId] = useState<string | null>(null)
+  const [membersLoading, setMembersLoading] = useState(false)
+  const [membersError, setMembersError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    const client = supabase
+    if (!client || selectedSpace?.kind !== 'shared') return () => { active = false }
+
+    const loadMembers = async () => {
+      setMembersLoading(true)
+      setMembersError(null)
+      const { data, error: queryError } = await client
+        .from('space_members')
+        .select('user_id, role')
+        .eq('space_id', selectedSpace.id)
+        .order('created_at', { ascending: true })
+
+      if (!active) return
+      setMembersLoading(false)
+      if (queryError) {
+        setMembers([])
+        setMembersSpaceId(selectedSpace.id)
+        setMembersError('No pudimos cargar los integrantes de este espacio.')
+        return
+      }
+      setMembers((data ?? []) as SpaceMember[])
+      setMembersSpaceId(selectedSpace.id)
+    }
+
+    void loadMembers()
+    return () => { active = false }
+  }, [selectedSpace])
 
   const selectSpace = (spaceId: string) => {
     setInvitationCode(null)
@@ -103,7 +153,29 @@ function SpacesPanel({ userId, spaces, selectedSpace, isLoading, error, onRetry,
     }
   }
 
+  const updateProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const normalizedName = profileName.trim().replace(/\s+/g, ' ')
+    if (!supabase || busyAction || normalizedName.length < 2 || normalizedName.length > 80) {
+      setProfileMessage('El nombre debe tener entre 2 y 80 caracteres.')
+      return
+    }
+
+    setBusyAction('profile')
+    setProfileMessage(null)
+    const { data, error: updateError } = await supabase.auth.updateUser({ data: { display_name: normalizedName } })
+    setBusyAction(null)
+    if (updateError) {
+      setProfileMessage('No pudimos actualizar tu perfil. Inténtalo nuevamente.')
+      return
+    }
+    setProfileName(normalizedName)
+    onUserUpdated(data.user)
+    setProfileMessage('Perfil actualizado correctamente.')
+  }
+
   const selectedIsOwnedShared = selectedSpace?.kind === 'shared' && selectedSpace.owner_id === userId
+  const selectedMembersAreLoaded = selectedSpace?.kind === 'shared' && membersSpaceId === selectedSpace.id
 
   return <section className="spaces-panel" aria-labelledby="spaces-title">
     <header className="spaces-header"><div><p className="eyebrow">ESPACIOS FINANCIEROS</p><h1 id="spaces-title">Tus espacios</h1><p>Tu espacio personal y los espacios compartidos a los que perteneces.</p></div></header>
@@ -113,6 +185,34 @@ function SpacesPanel({ userId, spaces, selectedSpace, isLoading, error, onRetry,
     {!isLoading && !error && spaces.length === 0 && <p className="spaces-state">Aún no tienes espacios disponibles.</p>}
 
     {!isLoading && !error && spaces.length > 0 && <label className="spaces-current">Espacio activo<select value={selectedSpace?.id ?? ''} onChange={(event) => selectSpace(event.target.value)}>{spaces.map((space) => <option value={space.id} key={space.id}>{space.name}{space.kind === 'personal' ? ' · Personal' : ' · Compartido'}</option>)}</select></label>}
+
+    <article className="spaces-card profile-card">
+      <div className="settings-card-heading"><span className="member-avatar">{memberInitials(displayName)}</span><div><h2>Editar perfil</h2><p>{userEmail || 'Cuenta de Dinero Libre'}</p></div></div>
+      <form onSubmit={updateProfile}>
+        <label>Nombre visible<input value={profileName} onChange={(event) => setProfileName(event.target.value)} maxLength={80} placeholder="Tu nombre" autoComplete="name" disabled={busyAction !== null} required /></label>
+        <button className="spaces-primary" type="submit" disabled={busyAction !== null || profileName.trim().length < 2}>{busyAction === 'profile' ? 'Guardando…' : 'Guardar perfil'}</button>
+      </form>
+      {profileMessage && <p className={`profile-feedback${profileMessage.startsWith('Perfil') ? ' success' : ''}`} role="status">{profileMessage}</p>}
+    </article>
+
+    {selectedSpace?.kind === 'shared' && <article className="spaces-card members-card">
+      <h2>Integrantes</h2>
+      <p>Personas que forman parte de <strong>{selectedSpace.name}</strong>.</p>
+      {(!selectedMembersAreLoaded || membersLoading) && <p className="members-state">Cargando integrantes…</p>}
+      {selectedMembersAreLoaded && membersError && <p className="members-state error" role="alert">{membersError}</p>}
+      {selectedMembersAreLoaded && !membersLoading && !membersError && <div className="members-list">
+        {members.map((member) => {
+          const isCurrentUser = member.user_id === userId
+          const visibleName = isCurrentUser ? displayName ?? 'Tú' : null
+          return <div className="member-row" key={member.user_id}>
+            <span className="member-avatar" aria-hidden="true">{memberInitials(visibleName)}</span>
+            <div><strong>{visibleName ?? 'Nombre no disponible'}</strong>{isCurrentUser && <small>Tú</small>}</div>
+            <span className={`member-role ${member.role}`}>{member.role === 'owner' ? 'Propietario' : 'Miembro'}</span>
+          </div>
+        })}
+      </div>}
+      {selectedMembersAreLoaded && members.some((member) => member.user_id !== userId) && <p className="members-privacy-note">Los perfiles actuales solo permiten leer los datos propios. Por privacidad, el nombre de otros integrantes permanecerá oculto hasta que exista una forma autorizada de compartirlo.</p>}
+    </article>}
 
     <div className="spaces-grid">
       <article className="spaces-card"><h2>Crear espacio compartido</h2><p>Crea un espacio para organizarte con tu pareja, familia o equipo.</p><form onSubmit={createSpace}><label>Nombre del espacio<input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder="Ej. Hogar" disabled={busyAction !== null} required /></label><button className="spaces-primary" type="submit" disabled={busyAction !== null || !name.trim()}>{busyAction === 'create' ? 'Creando…' : 'Crear espacio'}</button></form></article>

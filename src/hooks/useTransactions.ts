@@ -21,49 +21,60 @@ export type FinancialTransaction = {
 
 export type TransactionInput = Pick<FinancialTransaction, 'transaction_type' | 'amount' | 'category_id' | 'description' | 'occurred_on'> & { idempotency_key: string }
 
-type TransactionState = { spaceId: string | null; categories: Category[]; transactions: FinancialTransaction[]; isLoading: boolean; error: string | null }
+type TransactionState = { spaceId: string | null; periodKey: string; categories: Category[]; transactions: FinancialTransaction[]; isLoading: boolean; error: string | null }
+
+function getPeriodBounds(periodKey: string) {
+  if (!/^\d{4}-\d{2}$/.test(periodKey)) return null
+  const [year, month] = periodKey.split('-').map(Number)
+  if (month < 1 || month > 12) return null
+  const nextYear = month === 12 ? year + 1 : year
+  const nextMonth = month === 12 ? 1 : month + 1
+  return { start: `${periodKey}-01`, end: `${nextYear}-${String(nextMonth).padStart(2, '0')}-01` }
+}
 
 export function useTransactions(spaceId: string | null, periodKey = '') {
-  const [state, setState] = useState<TransactionState>({ spaceId: null, categories: [], transactions: [], isLoading: true, error: null })
+  const [state, setState] = useState<TransactionState>({ spaceId: null, periodKey: '', categories: [], transactions: [], isLoading: true, error: null })
   const requestRef = useRef(0)
 
   const reload = useCallback(async () => {
-    // El período forma parte de la clave de recarga aunque el filtrado se hace
-    // sobre el resumen mensual en el cliente.
-    void periodKey
     const requestId = ++requestRef.current
     const isCurrent = () => requestId === requestRef.current
 
     if (!spaceId) {
-      if (isCurrent()) setState({ spaceId: null, categories: [], transactions: [], isLoading: false, error: null })
+      if (isCurrent()) setState({ spaceId: null, periodKey, categories: [], transactions: [], isLoading: false, error: null })
       return false
     }
     if (!supabase) {
-      if (isCurrent()) setState({ spaceId, categories: [], transactions: [], isLoading: false, error: 'No se pudo conectar con Supabase.' })
+      if (isCurrent()) setState({ spaceId, periodKey, categories: [], transactions: [], isLoading: false, error: 'No se pudo conectar con Supabase.' })
       return false
     }
 
     const client = supabase
-    setState((current) => ({ ...current, spaceId, transactions: [], isLoading: true, error: null }))
+    const periodBounds = getPeriodBounds(periodKey)
+    setState((current) => ({ ...current, spaceId, periodKey, transactions: [], isLoading: true, error: null }))
     const categoriesPromise = client.from('categories').select('id, name, transaction_type').order('name')
     try {
       const transactionData = await fetchAllTransactionPages(
-        async (from, to, includeCount) => await client.from('transactions').select('id, space_id, created_by, transaction_type, amount, category_id, description, occurred_on, created_at, categories(name)', { count: includeCount ? 'exact' : undefined }).eq('space_id', spaceId).order('occurred_on', { ascending: false }).order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to),
+        async (from, to, includeCount) => {
+          let query = client.from('transactions').select('id, space_id, created_by, transaction_type, amount, category_id, description, occurred_on, created_at, categories(name)', { count: includeCount ? 'exact' : undefined }).eq('space_id', spaceId)
+          if (periodBounds) query = query.gte('occurred_on', periodBounds.start).lt('occurred_on', periodBounds.end)
+          return await query.order('occurred_on', { ascending: false }).order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to)
+        },
         isCurrent,
       )
       const categoriesResult = await categoriesPromise
       if (!isCurrent()) return false
       if (categoriesResult.error || transactionData === null) {
-        setState((current) => ({ ...current, spaceId, transactions: [], isLoading: false, error: 'No pudimos cargar los movimientos de este espacio. Inténtalo nuevamente.' }))
+        setState((current) => ({ ...current, spaceId, periodKey, transactions: [], isLoading: false, error: 'No pudimos cargar los movimientos de este espacio. Inténtalo nuevamente.' }))
         return false
       }
 
       const rawTransactions = transactionData as Array<Omit<FinancialTransaction, 'categories'> & { categories: { name: string }[] | null }>
       const transactions = rawTransactions.map((transaction) => ({ ...transaction, categories: Array.isArray(transaction.categories) ? transaction.categories[0] ?? null : transaction.categories }))
-      setState({ spaceId, categories: (categoriesResult.data ?? []) as Category[], transactions, isLoading: false, error: null })
+      setState({ spaceId, periodKey, categories: (categoriesResult.data ?? []) as Category[], transactions, isLoading: false, error: null })
       return true
     } catch {
-      if (isCurrent()) setState((current) => ({ ...current, spaceId, transactions: [], isLoading: false, error: 'No pudimos cargar los movimientos de este espacio. Inténtalo nuevamente.' }))
+      if (isCurrent()) setState((current) => ({ ...current, spaceId, periodKey, transactions: [], isLoading: false, error: 'No pudimos cargar los movimientos de este espacio. Inténtalo nuevamente.' }))
       return false
     }
   }, [periodKey, spaceId])
@@ -99,6 +110,6 @@ export function useTransactions(spaceId: string | null, periodKey = '') {
     return null
   }, [refresh])
 
-  const isCurrentSpace = state.spaceId === spaceId
-  return { ...state, transactions: isCurrentSpace ? state.transactions : [], isLoading: state.isLoading || !isCurrentSpace, refresh, reload, createTransaction, updateTransaction, deleteTransaction }
+  const isCurrentScope = state.spaceId === spaceId && state.periodKey === periodKey
+  return { ...state, transactions: isCurrentScope ? state.transactions : [], isLoading: state.isLoading || !isCurrentScope, refresh, reload, createTransaction, updateTransaction, deleteTransaction }
 }

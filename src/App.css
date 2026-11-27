@@ -166,3 +166,104 @@ h1, h2, p { margin-top: 0; } h1 { margin-bottom: 0; font-size: 28px; letter-spac
   .amount-mode select,
   .recurring-form select { font-size: 16px; }
 }
+
+/* Acciones y revisión de pagos recurrentes. */
+body.recurring-review-open { overflow: hidden; }
+body.recurring-payment-active .floating-add { opacity: 0; pointer-events: none; }
+body.recurring-review-open .bottom-nav { visibility: hidden; pointer-events: none; }
+.recurring-panel.has-selection { padding-bottom: 92px; }
+.recurring-selection-bar { position: fixed; z-index: 7; right: 20px; bottom: calc(72px + env(safe-area-inset-bottom)); left: 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; width: auto; max-width: 680px; margin: 0 auto; padding: 10px 10px 10px 14px; border: 1px solid #d4e3da; border-radius: 14px; background: #fff; box-shadow: 0 12px 30px #16392b2b; }
+.recurring-selection-bar > div { min-width: 0; }
+.recurring-selection-bar strong, .recurring-selection-bar span { display: block; }
+.recurring-selection-bar strong { color: #294d40; font-size: 12px; }
+.recurring-selection-bar span { margin-top: 2px; color: #66766e; font-size: 11px; }
+.recurring-selection-bar .review-payments { width: auto; min-width: 132px; min-height: 44px; margin: 0; padding: 10px 14px; }
+.payment-review-backdrop { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 20px; background: #19352b7d; }
+.payment-review { display: flex; flex-direction: column; width: min(100%, 760px); max-height: min(92vh, 850px); margin: 0; padding: 0; overflow: hidden; border: 1px solid #dbe5de; border-radius: 18px; background: #f8fbf8; box-shadow: 0 20px 50px #162d2433; }
+.payment-review-header { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; gap: 10px; padding: 16px 18px; border-bottom: 1px solid #e1e8e3; background: #fff; text-align: center; }
+.payment-review-header .eyebrow { margin-bottom: 3px; }
+.payment-review-header h2 { font-size: 19px; }
+.payment-review-back { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid #dce5df; border-radius: 50%; color: #286248; background: #fff; font-size: 28px; line-height: 1; }
+.payment-review-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 18px 18px; }
+.payment-review-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; padding: 11px 13px; border-radius: 10px; color: #466056; background: #eaf4ed; font-size: 12px; font-weight: 800; }
+.payment-review-summary strong { color: #225b46; font-size: 16px; }
+.payment-review-list { display: grid; gap: 8px; }
+.payment-review-intro { margin: 0 0 12px; color: #718078; font-size: 12px; line-height: 1.4; }
+.payment-review-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 11px 12px; border: 1px solid #e1e8e3; border-radius: 10px; background: #fff; }
+.payment-review-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.payment-review-head > div { display: flex; min-width: 0; align-items: center; gap: 6px; }
+.payment-review-head strong { min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.payment-review-head .recurring-mode { flex: 0 0 auto; margin: 0; }
+.payment-fixed-amount { flex: 0 0 auto; color: #294d40; font-size: 13px; white-space: nowrap; }
+.payment-variable-amount { display: flex !important; align-items: center; gap: 7px !important; color: #536159; font-size: 10px !important; }
+.payment-amount-input { display: flex; width: 112px; align-items: center; border: 1px solid #d9e2dc; border-radius: 8px; background: #fff; }
+.payment-amount-input:focus-within { border-color: #4a9876; box-shadow: 0 0 0 3px #4a987622; }
+.payment-amount-input i { padding-left: 8px; color: #287058; font-size: 11px; font-style: normal; }
+.payment-amount-input input { min-width: 0; margin: 0; border: 0; padding: 8px 7px 8px 4px; box-shadow: none !important; font-weight: 800; }
+.payment-review-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(145px, .65fr); gap: 8px; }
+.payment-review-fields label { display: grid; min-width: 0; gap: 4px; color: #536159; font-size: 10px; font-weight: 800; }
+.payment-review-fields input, .payment-review-fields select { width: 100%; min-width: 0; border: 1px solid #d9e2dc; border-radius: 8px; padding: 8px; background: #fff; color: #263c32; outline: 0; font-size: 12px; }
+.payment-review-fields input:focus, .payment-review-fields select:focus { border-color: #4a9876; box-shadow: 0 0 0 3px #4a987622; }
+.payment-review-error { margin: 12px 0 0; }
+.payment-review-actions { display: flex; flex: 0 0 auto; align-items: center; justify-content: flex-end; gap: 10px; margin: 0; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid #dbe5de; background: #fff; }
+.payment-review-actions > .text-button { min-width: 72px; min-height: 44px; }
+.payment-review-actions .review-payments { flex: 1; width: auto; min-height: 46px; margin: 0; }
+
+/* Perfil e integrantes del espacio compartido. */
+.profile-card, .members-card { margin-bottom: 13px; }
+.settings-card-heading { display: flex; align-items: center; gap: 11px; margin-bottom: 15px; }
+.settings-card-heading h2 { margin-bottom: 3px; }
+.settings-card-heading p { margin: 0; color: #718078; font-size: 11px; }
+.member-avatar { display: grid; place-items: center; flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; color: #286248; background: #ddefe4; font-size: 11px; font-weight: 900; }
+.profile-feedback { margin: 10px 0 0 !important; color: #994733 !important; font-size: 11px !important; }
+.profile-feedback.success { color: #286248 !important; }
+.members-list { display: grid; gap: 2px; }
+.member-row { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #edf1ee; }
+.member-row:last-child { border-bottom: 0; }
+.member-row strong, .member-row small { display: block; }
+.member-row strong { font-size: 12px; }
+.member-row small { margin-top: 2px; color: #7b8881; font-size: 10px; }
+.member-role { padding: 4px 7px; border-radius: 6px; color: #5f6d66; background: #edf1ee; font-size: 9px; font-weight: 800; text-transform: uppercase; }
+.member-role.owner { color: #286248; background: #e5f3ea; }
+.members-state { margin: 5px 0 0 !important; padding: 9px; border-radius: 8px; background: #f0f5f2; font-size: 11px !important; }
+.members-state.error { color: #994733 !important; background: #fff0ec; }
+.members-privacy-note { margin: 11px 0 0 !important; padding-top: 10px; border-top: 1px solid #edf1ee; color: #718078 !important; font-size: 10px !important; line-height: 1.45 !important; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #4a987644; outline-offset: 2px; }
+
+@media (min-width: 800px) {
+  .recurring-selection-bar { right: 28px; bottom: 24px; left: auto; width: min(520px, calc(100vw - 300px)); }
+}
+
+@media (max-width: 540px) {
+  .recurring-panel.has-selection { padding-bottom: 104px; }
+  .recurring-selection-bar { right: 10px; bottom: calc(66px + env(safe-area-inset-bottom)); left: 10px; padding: 9px 9px 9px 12px; }
+  .recurring-selection-bar .review-payments { min-width: 128px; }
+  .payment-review-backdrop { display: block; padding: 0; background: #f8fbf8; }
+  .payment-review { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; box-shadow: none; }
+  .payment-review-header { padding: max(10px, env(safe-area-inset-top)) 12px 10px; }
+  .payment-review-content { padding: 11px 12px 16px; }
+  .payment-review-summary { position: sticky; z-index: 1; top: 0; margin: 0 0 10px; box-shadow: 0 4px 8px #183b2d0d; }
+  .payment-review-row { padding: 10px; }
+  .payment-review-head { align-items: flex-start; }
+  .payment-review-head > div { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .payment-variable-amount { align-items: flex-end; flex-direction: column; gap: 3px !important; }
+  .payment-amount-input { width: 108px; }
+  .payment-review-fields { grid-template-columns: minmax(0, 1.15fr) minmax(128px, .85fr); }
+  .payment-review-fields input, .payment-review-fields select, .payment-amount-input input { font-size: 16px; }
+  .payment-review-actions { padding: 9px 12px calc(9px + env(safe-area-inset-bottom)); }
+  .payment-review-actions { flex-direction: row; align-items: center; }
+  .payment-review-actions > .text-button { min-width: 58px; }
+  .payment-review-actions .review-payments { padding-inline: 8px; font-size: 12px; }
+}
+
+/* Navegación mensual y estado de obligaciones. */
+.transaction-state.empty { padding: 12px; color: #66766e; background: #f9fbf9; }
+.movements-actions { display: flex; align-items: center; gap: 8px; }
+.recurring-card.inactive { border-style: dashed; background: #f5f7f5; }
+.recurring-card.inactive .recurring-info,
+.recurring-card.inactive .recurring-amount { opacity: .7; }
+
+@media (max-width: 540px) {
+  .movements-actions { display: grid; width: 100%; grid-template-columns: minmax(110px, .8fr) minmax(120px, 1fr); }
+  .movements-actions .new-movement.compact { width: 100%; }
+}

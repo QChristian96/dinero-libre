@@ -27,9 +27,14 @@ function getLocalDateValue() {
   return `${year}-${month}-${day}`
 }
 
-function getFirstName(userMetadata: Record<string, unknown>) {
-  const value = userMetadata.first_name ?? userMetadata.given_name ?? userMetadata.full_name ?? userMetadata.name
-  return typeof value === 'string' && value.trim() ? value.trim().split(/\s+/)[0] : null
+function getDisplayName(userMetadata: Record<string, unknown>) {
+  const value = userMetadata.display_name ?? userMetadata.first_name ?? userMetadata.given_name ?? userMetadata.full_name ?? userMetadata.name
+  return typeof value === 'string' && value.trim() ? value.trim() : null
+}
+
+function getInitials(displayName: string | null) {
+  if (!displayName) return 'DL'
+  return displayName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
 }
 
 function formatCompactMonth(monthValue: string) {
@@ -109,10 +114,10 @@ function App() {
   if (authLoading && isSupabaseConfigured) return <main className="auth-page"><p className="auth-loading">Cargando Dinero Libre…</p></main>
   if (!isOnline) return <main className="auth-page"><section className="offline-card"><span aria-hidden="true">⌁</span><h1>Sin conexión</h1><p>Conéctate a internet para consultar datos financieros actualizados.</p></section></main>
   if (!session) return <AuthScreen />
-  return <Dashboard key={session.user.id} userId={session.user.id} userEmail={session.user.email ?? 'Usuario'} userFirstName={getFirstName(session.user.user_metadata)} />
+  return <Dashboard key={session.user.id} userId={session.user.id} userEmail={session.user.email ?? ''} userDisplayName={getDisplayName(session.user.user_metadata)} onUserUpdated={(user) => setSession((current) => current ? { ...current, user } : current)} />
 }
 
-function Dashboard({ userId, userEmail, userFirstName }: { userId: string; userEmail: string; userFirstName: string | null }) {
+function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { userId: string; userEmail: string; userDisplayName: string | null; onUserUpdated: (user: Session['user']) => void }) {
   const [section, setSection] = useState<Section>('inicio')
   const [formOpen, setFormOpen] = useState(false)
   const [transactionNotice, setTransactionNotice] = useState<string | null>(null)
@@ -179,11 +184,11 @@ function Dashboard({ userId, userEmail, userFirstName }: { userId: string; userE
       <aside className="sidebar">
         <div className="brand"><span className="brand-mark">D</span><span>dinero<span>libre</span></span></div>
         <nav className="side-nav" aria-label="Principal">{navItems.map((item) => <NavButton key={item.id} item={item} active={section === item.id} onClick={() => navigate(item.id)} />)}</nav>
-        <div className="profile"><span className="avatar">{userEmail.slice(0, 2).toUpperCase()}</span><div><strong>{userEmail}</strong><small>{spaces.selectedSpace?.name ?? 'Sin espacio seleccionado'}</small></div><button className="sign-out" onClick={signOut}>Salir</button></div>
+        <div className="profile"><span className="avatar">{getInitials(userDisplayName)}</span><div><strong>{userDisplayName ?? 'Tu perfil'}</strong><small>{spaces.selectedSpace?.name ?? 'Sin espacio seleccionado'}</small></div><button className="sign-out" onClick={signOut}>Salir</button></div>
       </aside>
 
       <main className="main-content">
-        {section === 'inicio' ? <Home userFirstName={userFirstName} spaces={spaces} transactions={transactions} budget={budget} summary={monthlySummary} freeMoney={freeMoney} userId={userId} month={selectedMonth} onMonthChange={setSelectedMonth} notice={transactionNotice} onUpdate={updateTransaction} onDelete={deleteTransaction} onOpenForm={openForm} onRetryFinancialData={() => { transactions.refresh(); recurringExpenses.refresh(); monthlySavings.refresh() }} /> : section === 'movimientos' ? <MovementsSection transactions={transactions} userId={userId} notice={transactionNotice} onUpdate={updateTransaction} onDelete={deleteTransaction} onOpenForm={openForm} /> : section === 'planificacion' ? <PlanningSection transactions={transactions} budget={budget} recurringExpenses={recurringExpenses} monthlySavings={monthlySavings} month={selectedMonth} onMonthChange={setSelectedMonth} onPaymentsRecorded={refreshAfterRecurringPayments} /> : section === 'configuracion' ? <SpacesPanel userId={userId} spaces={spaces.spaces} selectedSpace={spaces.selectedSpace} isLoading={spaces.isLoading} error={spaces.error} onRetry={spaces.retry} onSelectSpace={spaces.selectSpace} onSignOut={signOut} /> : <EmptySection section={section} onOpenForm={openForm} onSignOut={signOut} />}
+        {section === 'inicio' ? <Home userFirstName={userDisplayName?.split(/\s+/)[0] ?? null} spaces={spaces} transactions={transactions} budget={budget} summary={monthlySummary} freeMoney={freeMoney} userId={userId} month={selectedMonth} onMonthChange={setSelectedMonth} notice={transactionNotice} onUpdate={updateTransaction} onDelete={deleteTransaction} onOpenForm={openForm} onRetryFinancialData={() => { transactions.refresh(); recurringExpenses.refresh(); monthlySavings.refresh() }} /> : section === 'movimientos' ? <MovementsSection transactions={transactions} userId={userId} month={selectedMonth} onMonthChange={setSelectedMonth} notice={transactionNotice} onUpdate={updateTransaction} onDelete={deleteTransaction} onOpenForm={openForm} /> : section === 'planificacion' ? <PlanningSection transactions={transactions} budget={budget} recurringExpenses={recurringExpenses} monthlySavings={monthlySavings} month={selectedMonth} onMonthChange={setSelectedMonth} onPaymentsRecorded={refreshAfterRecurringPayments} /> : section === 'configuracion' ? <SpacesPanel userId={userId} userEmail={userEmail} displayName={userDisplayName} spaces={spaces.spaces} selectedSpace={spaces.selectedSpace} isLoading={spaces.isLoading} error={spaces.error} onRetry={spaces.retry} onSelectSpace={spaces.selectSpace} onUserUpdated={onUserUpdated} onSignOut={signOut} /> : <EmptySection section={section} onOpenForm={openForm} onSignOut={signOut} />}
       </main>
 
       <button className="floating-add" onClick={openForm} aria-label="Registrar movimiento"><Icon name="plus" size={25} /></button>
@@ -203,7 +208,7 @@ function Home({ userFirstName, spaces, transactions, budget, summary, freeMoney,
     <header className="page-header"><div><p className="eyebrow">RESUMEN FINANCIERO</p><h1>{userFirstName ? `Hola, ${userFirstName}` : '¡Hola'} <span>👋</span></h1></div><div className="header-selectors"><MonthSelector month={month} onChange={onMonthChange} /><SpaceSelector spaces={spaces} /></div></header>
     <MonthlySummary summary={summary} freeMoney={freeMoney} onRetry={onRetryFinancialData} />
     <section className="section-block budget-section"><div className="section-heading"><div><p className="eyebrow">PRESUPUESTO GLOBAL</p><h2>Presupuesto</h2></div></div><BudgetPanel budgetAmount={budget.budget?.amount ?? null} progress={budgetProgress} isLoading={budget.isLoading || transactions.isLoading} error={budget.error} onRetry={budget.refresh} onSave={budget.saveBudget} onDelete={budget.deleteBudget} /></section>
-    <section className="section-block"><div className="section-heading"><div><p className="eyebrow">DATOS REALES DEL ESPACIO</p><h2>Movimientos recientes</h2></div></div><TransactionContent transactions={transactions} userId={userId} limit={4} editable={false} onUpdate={onUpdate} onDelete={onDelete} />{notice && <p className="transaction-state success" role="status">{notice}</p>}</section>
+    <section className="section-block"><div className="section-heading"><div><p className="eyebrow">DATOS REALES DEL ESPACIO</p><h2>Movimientos recientes</h2></div></div><TransactionContent transactions={transactions} userId={userId} month={month} limit={4} editable={false} onUpdate={onUpdate} onDelete={onDelete} />{notice && <p className="transaction-state success" role="status">{notice}</p>}</section>
     <button className="new-movement" onClick={onOpenForm}><Icon name="plus" size={19} /> Registrar movimiento</button>
   </>
 }
@@ -226,14 +231,16 @@ function MonthlySummary({ summary, freeMoney, onRetry }: { summary: ReturnType<t
   return <section className="balance-card free-money-card"><div className="balance-top"><span>DINERO LIBRE</span></div><strong>{formatPen(result.freeMoneyCents)}</strong><p>{freeMoney.status === 'empty' ? 'Sin obligaciones ni reservas configuradas este mes.' : 'Disponibilidad mensual estimada; no es saldo bancario.'}</p><div className="free-money-breakdown"><span>Balance mensual <b>{formatPen(summary.balanceCents)}</b></span><span>Obligaciones pendientes <b>- {formatPen(result.pendingRecurringCents)}</b></span><span>Ahorro reservado <b>- {formatPen(result.savingsReservedCents)}</b></span></div><div className="balance-stats"><div><span className="stat-icon income"><Icon name="arrow-up" size={17} /></span><p>Ingresos <b>{formatPen(summary.incomeCents)}</b></p></div><div><span className="stat-icon expense"><Icon name="arrow-down" size={17} /></span><p>Gastos <b>{formatPen(summary.expenseCents)}</b></p></div></div></section>
 }
 
-function MovementsSection({ transactions, userId, notice, onUpdate, onDelete, onOpenForm }: { transactions: ReturnType<typeof useTransactions>; userId: string; notice: string | null; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction']; onOpenForm: () => void }) {
-  return <section className="movements-page"><div className="section-heading"><div><p className="eyebrow">DATOS REALES DEL ESPACIO</p><h1>Movimientos</h1></div><button className="new-movement compact" onClick={onOpenForm}><Icon name="plus" size={17} /> Registrar</button></div>{notice && <p className="transaction-state success" role="status">{notice}</p>}<TransactionContent transactions={transactions} userId={userId} editable onUpdate={onUpdate} onDelete={onDelete} /></section>
+function MovementsSection({ transactions, userId, month, onMonthChange, notice, onUpdate, onDelete, onOpenForm }: { transactions: ReturnType<typeof useTransactions>; userId: string; month: string; onMonthChange: (month: string) => void; notice: string | null; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction']; onOpenForm: () => void }) {
+  return <section className="movements-page"><div className="section-heading"><div><p className="eyebrow">DATOS REALES DEL ESPACIO</p><h1>Movimientos</h1></div><div className="movements-actions"><MonthSelector month={month} onChange={onMonthChange} /><button className="new-movement compact" onClick={onOpenForm}><Icon name="plus" size={17} /> Registrar</button></div></div>{notice && <p className="transaction-state success" role="status">{notice}</p>}<TransactionContent transactions={transactions} userId={userId} month={month} editable onUpdate={onUpdate} onDelete={onDelete} /></section>
 }
 
-function TransactionContent({ transactions, userId, limit, editable, onUpdate, onDelete }: { transactions: ReturnType<typeof useTransactions>; userId: string; limit?: number; editable: boolean; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction'] }) {
+function TransactionContent({ transactions, userId, month, limit, editable, onUpdate, onDelete }: { transactions: ReturnType<typeof useTransactions>; userId: string; month: string; limit?: number; editable: boolean; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction'] }) {
   if (transactions.isLoading) return <p className="transaction-state">Cargando movimientos…</p>
   if (transactions.error) return <p className="transaction-state error">{transactions.error} <button onClick={transactions.refresh}>Reintentar</button></p>
-  return <TransactionsList transactions={limit ? transactions.transactions.slice(0, limit) : transactions.transactions} categories={transactions.categories} currentUserId={userId} editable={editable} onUpdate={onUpdate} onDelete={onDelete} />
+  const periodTransactions = transactions.transactions.filter((transaction) => transaction.occurred_on.startsWith(month))
+  if (periodTransactions.length === 0) return <p className="transaction-state empty">No hay movimientos en {formatCompactMonth(month)}.</p>
+  return <TransactionsList transactions={limit ? periodTransactions.slice(0, limit) : periodTransactions} categories={transactions.categories} currentUserId={userId} editable={editable} onUpdate={onUpdate} onDelete={onDelete} />
 }
 
 function SpaceSelector({ spaces }: { spaces: ReturnType<typeof useSpaces> }) {
@@ -273,7 +280,7 @@ function MovementForm({ spaceName, categories, onClose, onSubmit }: { spaceName:
     event.preventDefault()
     const numericAmount = Number(amount.replace(',', '.'))
     if (isSaving || !categoryId || !Number.isFinite(numericAmount) || numericAmount <= 0) {
-      setError('Ingresa un monto positivo y una categor�a.')
+      setError('Ingresa un monto positivo y una categoría.')
       return
     }
 
@@ -296,7 +303,30 @@ function MovementForm({ spaceName, categories, onClose, onSubmit }: { spaceName:
     onClose()
   }
 
-  return <div className="modal-backdrop" role="presentation" onMouseDown={onClose}><section className="movement-modal" role="dialog" aria-modal="true" aria-labelledby="form-title" onMouseDown={(event) => event.stopPropagation()}><header><div><p className="eyebrow">NUEVO MOVIMIENTO</p><h2 id="form-title">Registrar movimiento</h2></div><button className="close-button" onClick={onClose} aria-label="Cerrar formulario" disabled={isSaving}><Icon name="close" /></button></header><form onSubmit={submit}><div className="type-toggle"><button type="button" className={transactionType === 'expense' ? 'selected' : ''} onClick={() => selectType('expense')} disabled={isSaving}>Gasto</button><button type="button" className={transactionType === 'income' ? 'selected' : ''} onClick={() => selectType('income')} disabled={isSaving}>Ingreso</button></div><label className="amount-field">Monto <div><span>S/</span><input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" placeholder="0.00" autoFocus disabled={isSaving} /></div></label><div className="form-grid"><label>Categor�a <span className="select-wrap"><select value={categoryId} onChange={(event) => setCategoryId(event.target.value)} disabled={isSaving} required><option value="" disabled>{categories.length === 0 ? 'Cargando categor�as�' : 'Selecciona una categor�a'}</option>{availableCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select><Icon name="chevron" size={17} /></span></label><label>Fecha <span className="input-with-icon"><input type="date" value={date} onChange={(event) => setDate(event.target.value)} disabled={isSaving} /><Icon name="calendar" size={17} /></span></label></div><label>Descripci�n <input type="text" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} placeholder={transactionType === 'expense' ? '�En qu� fue este gasto?' : '�De d�nde proviene este ingreso?'} disabled={isSaving} /></label><div className="selected-space"><span>Espacio</span><strong>{spaceName}</strong></div>{error && <p className="form-error" role="alert">{error}</p>}<div className="form-actions"><button type="button" className="cancel-button" onClick={onClose} disabled={isSaving}>Cancelar</button><button type="submit" className="save-button" disabled={isSaving || categories.length === 0}>{isSaving ? 'Guardando�' : 'Guardar movimiento'}</button></div></form></section></div>
+  return (
+    <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
+      <section className="movement-modal" role="dialog" aria-modal="true" aria-labelledby="form-title" onMouseDown={(event) => event.stopPropagation()}>
+        <header>
+          <div><p className="eyebrow">NUEVO MOVIMIENTO</p><h2 id="form-title">Registrar movimiento</h2></div>
+          <button className="close-button" onClick={onClose} aria-label="Cerrar formulario" disabled={isSaving}><Icon name="close" /></button>
+        </header>
+        <form onSubmit={submit}>
+          <div className="type-toggle">
+            <button type="button" className={transactionType === 'expense' ? 'selected' : ''} onClick={() => selectType('expense')} disabled={isSaving}>Gasto</button>
+            <button type="button" className={transactionType === 'income' ? 'selected' : ''} onClick={() => selectType('income')} disabled={isSaving}>Ingreso</button>
+          </div>
+          <label className="amount-field">Monto <div><span>S/</span><input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" placeholder="0.00" autoFocus disabled={isSaving} /></div></label>
+          <div className="form-grid">
+            <label>Categoría <span className="select-wrap"><select value={categoryId} onChange={(event) => setCategoryId(event.target.value)} disabled={isSaving} required><option value="" disabled>{categories.length === 0 ? 'Cargando categorías…' : 'Selecciona una categoría'}</option>{availableCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select><Icon name="chevron" size={17} /></span></label>
+            <label>Fecha <span className="input-with-icon"><input type="date" value={date} onChange={(event) => setDate(event.target.value)} disabled={isSaving} /><Icon name="calendar" size={17} /></span></label>
+          </div>
+          <label>Descripción <input type="text" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} placeholder={transactionType === 'expense' ? '¿En qué fue este gasto?' : '¿De dónde proviene este ingreso?'} disabled={isSaving} /></label>
+          <div className="selected-space"><span>Se guardará en</span><strong>{spaceName}</strong></div>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <div className="form-actions"><button type="button" onClick={onClose} disabled={isSaving}>Cancelar</button><button type="submit" disabled={isSaving || availableCategories.length === 0}>{isSaving ? 'Guardando…' : 'Guardar movimiento'}</button></div>
+        </form>
+      </section>
+    </div>
+  )
 }
-
 export default App

@@ -14,13 +14,14 @@ export function useFreeMoney(
   savingsAmount: string | number | null,
   monthValue: string,
   sources: FreeMoneySource[],
+  validityEnabled = false,
 ) {
   const isLoading = sources.some((source) => source.isLoading)
   const error = sources.find((source) => source.error)?.error ?? null
   const result = useMemo<FreeMoneyResult | null>(() => {
     if (isLoading || error) return null
-    return calculateFreeMoney(summary, recurringExpenses, payments, monthValue, savingsAmount)
-  }, [error, isLoading, monthValue, payments, recurringExpenses, savingsAmount, summary])
+    return calculateFreeMoney(summary, recurringExpenses, payments, monthValue, savingsAmount, validityEnabled)
+  }, [error, isLoading, monthValue, payments, recurringExpenses, savingsAmount, summary, validityEnabled])
 
   return {
     result,

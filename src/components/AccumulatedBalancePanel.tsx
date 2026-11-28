@@ -219,6 +219,13 @@ function AccumulatedBalancePanel({ accumulated, freeMoney, summary, month, curre
         <span><small>Obligaciones pendientes</small><b>{freeMoney.result ? formatPen(freeMoney.result.pendingRecurringCents) : '—'}</b></span>
       </div>
       <p className="availability-note">No es un saldo bancario verificado y podría no incluir obligaciones atrasadas de meses anteriores.</p>
+      {freeMoney.result && freeMoney.result.unknownRecurringCount > 0 && (
+        <p className="availability-note unknown-start-note">
+          {freeMoney.result.unknownRecurringCount === 1
+            ? '1 obligación antigua no tiene mes de inicio; se mantiene la reserva precautoria anterior, sin inventar atrasos.'
+            : `${freeMoney.result.unknownRecurringCount} obligaciones antiguas no tienen mes de inicio; se mantiene la reserva precautoria anterior, sin inventar atrasos.`}
+        </p>
+      )}
 
       <details className="balance-breakdown">
         <summary>Ver detalle del saldo</summary>

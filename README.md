@@ -84,6 +84,20 @@ VITE_SUPABASE_PUBLISHABLE_KEY=tu_publishable_key
 
 No publiques ese archivo ni reemplaces la Publishable Key por una clave administrativa.
 
+El mes de inicio de obligaciones se activa solo después de aplicar
+`supabase/migrations/010_recurring_expense_start_month.sql` y configurar:
+
+```env
+VITE_RECURRING_VALIDITY_ENABLED=true
+```
+
+Sin esa variable, la aplicación conserva el cálculo anterior y no consulta ni
+envía `starts_on`. Con la bandera activa, una obligación antigua con inicio
+desconocido (`starts_on = NULL`) mantiene exactamente la reserva precautoria
+anterior: `NULL` significa fecha inicial desconocida, no obligación inexistente.
+No se inventan atrasos históricos. Las obligaciones nuevas con `starts_on`
+definido solo se reservan desde su mes de inicio.
+
 ### Desarrollo
 
 ```bash

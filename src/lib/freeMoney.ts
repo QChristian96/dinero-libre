@@ -1,10 +1,12 @@
 import type { MonthlySummary } from './financialSummary'
-import { toCents } from './financialSummary'
+import { toCents } from './financialSummary.ts'
+import { getRecurringApplicability } from './recurringValidity.ts'
 
 export type RecurringReservation = {
   id: string
   planned_amount: string | number
   is_active: boolean
+  starts_on?: string | null
 }
 
 export type RecurringPayment = {
@@ -17,6 +19,7 @@ export type FreeMoneyResult = {
   pendingRecurringCents: bigint
   savingsReservedCents: bigint
   freeMoneyCents: bigint
+  unknownRecurringCount: number
 }
 
 export function calculateFreeMoney(
@@ -25,11 +28,23 @@ export function calculateFreeMoney(
   payments: RecurringPayment[],
   monthValue: string,
   savingsAmount: string | number | null,
+  validityEnabled = false,
 ): FreeMoneyResult {
   const [year, month] = monthValue.split('-').map(Number)
   const paidExpenseIds = new Set(payments.filter((payment) => payment.year === year && payment.month === month).map((payment) => payment.recurring_expense_id))
+  let unknownRecurringCount = 0
   const pendingRecurringCents = recurringExpenses.reduce((total, expense) => {
     if (!expense.is_active || paidExpenseIds.has(expense.id)) return total
+    if (validityEnabled) {
+      const applicability = getRecurringApplicability(expense.starts_on, monthValue)
+      if (applicability === 'not_started') return total
+      if (applicability === 'unknown') {
+        // Compatibilidad financiera: una obligación anterior sin mes de inicio
+        // conserva exactamente la reserva que tenía antes de activar la bandera.
+        // NULL significa inicio desconocido, no obligación inexistente.
+        unknownRecurringCount += 1
+      }
+    }
     return total + toCents(expense.planned_amount)
   }, 0n)
   const savingsReservedCents = savingsAmount === null ? 0n : toCents(savingsAmount)
@@ -37,5 +52,6 @@ export function calculateFreeMoney(
     pendingRecurringCents,
     savingsReservedCents,
     freeMoneyCents: summary.incomeCents - summary.expenseCents - pendingRecurringCents - savingsReservedCents,
+    unknownRecurringCount,
   }
 }

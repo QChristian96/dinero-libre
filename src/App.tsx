@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import AuthScreen from './components/AuthScreen'
 import SpacesPanel from './components/SpacesPanel'
@@ -10,27 +10,20 @@ import AccumulatedBalancePanel from './components/AccumulatedBalancePanel'
 import ExpenseCategoryStats from './components/ExpenseCategoryStats'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import { clearSpacesSelection, useSpaces } from './hooks/useSpaces'
-import { useTransactions, type Category, type TransactionInput, type TransactionType } from './hooks/useTransactions'
+import { useTransactions, type Category, type FinancialTransaction, type TransactionInput, type TransactionType } from './hooks/useTransactions'
 import { calculateBudgetProgress, formatPen, getLocalMonthValue, summarizeMonth } from './lib/financialSummary'
 import { useBudget } from './hooks/useBudget'
 import { useRecurringExpenses } from './hooks/useRecurringExpenses'
 import { useMonthlySavings } from './hooks/useMonthlySavings'
 import { useFreeMoney } from './hooks/useFreeMoney'
 import { useAccumulatedBalance } from './hooks/useAccumulatedBalance'
+import { getDatePreset, getLocalDateValue, getLocalYesterdayValue, getRecentCategoryIds, parsePositiveAmount } from './lib/transactionForm'
 import './App.css'
 
 type Section = 'inicio' | 'movimientos' | 'planificacion' | 'configuracion'
 type PlanningTab = 'presupuestos' | 'obligaciones' | 'ahorro'
 type MovementsView = 'activity' | 'statistics'
 type IconName = 'home' | 'movement' | 'chart' | 'settings' | 'plus' | 'arrow-up' | 'arrow-down' | 'food' | 'transport' | 'home-small' | 'more' | 'close' | 'calendar' | 'chevron'
-
-function getLocalDateValue() {
-  const date = new Date()
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
 
 function getDisplayName(userMetadata: Record<string, unknown>) {
   const value = userMetadata.display_name ?? userMetadata.first_name ?? userMetadata.given_name ?? userMetadata.full_name ?? userMetadata.name
@@ -201,7 +194,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
 
       <button className="floating-add" onClick={openForm} aria-label="Registrar movimiento"><Icon name="plus" size={25} /></button>
       <nav className="bottom-nav" aria-label="Navegación móvil">{navItems.map((item) => <NavButton key={item.id} item={item} active={section === item.id} onClick={() => navigate(item.id)} />)}</nav>
-      {formOpen && spaces.selectedSpace && <MovementForm spaceName={spaces.selectedSpace.name} categories={transactions.categories} onClose={closeForm} onSubmit={saveTransaction} />}
+      {formOpen && spaces.selectedSpace && <MovementForm spaceName={spaces.selectedSpace.name} categories={transactions.categories} recentTransactions={transactions.transactions} onClose={closeForm} onSubmit={saveTransaction} />}
     </div>
   )
 }
@@ -285,41 +278,68 @@ function EmptySection({ section, onOpenForm, onSignOut }: { section: Section; on
   return <section className="empty-page"><p className="eyebrow">PRÓXIMAMENTE</p><h1>{content[0]}</h1><div className="empty-illustration"><Icon name={section === 'movimientos' ? 'movement' : section === 'planificacion' ? 'chart' : 'settings'} size={34} /></div><h2>Aún no hay nada por aquí</h2><p>{content[1]}</p>{section === 'movimientos' && <button className="new-movement" onClick={onOpenForm}><Icon name="plus" size={19} /> Registrar movimiento</button>}{section === 'configuracion' && <button className="new-movement" onClick={onSignOut}>Cerrar sesión</button>}</section>
 }
 
-function MovementForm({ spaceName, categories, onClose, onSubmit }: { spaceName: string; categories: Category[]; onClose: () => void; onSubmit: (input: TransactionInput) => Promise<string | null> }) {
+function MovementForm({ spaceName, categories, recentTransactions, onClose, onSubmit }: { spaceName: string; categories: Category[]; recentTransactions: FinancialTransaction[]; onClose: () => void; onSubmit: (input: TransactionInput) => Promise<string | null> }) {
   const [transactionType, setTransactionType] = useState<TransactionType>('expense')
   const [categoryId, setCategoryId] = useState('')
   const [amount, setAmount] = useState('')
-  const [date, setDate] = useState(getLocalDateValue)
+  const [today] = useState(getLocalDateValue)
+  const [yesterday] = useState(getLocalYesterdayValue)
+  const [date, setDate] = useState(today)
   const [description, setDescription] = useState('')
+  const [descriptionOpen, setDescriptionOpen] = useState(false)
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const submitRef = useRef(false)
   const availableCategories = categories.filter((category) => category.transaction_type === transactionType)
+  const recentCategoryIds = getRecentCategoryIds(recentTransactions, transactionType)
+  const recentCategories = recentCategoryIds
+    .map((id) => availableCategories.find((category) => category.id === id))
+    .filter((category): category is Category => Boolean(category))
+  const datePreset = getDatePreset(date, today, yesterday)
 
   const selectType = (type: TransactionType) => {
     setTransactionType(type)
     setCategoryId('')
+    setError(null)
   }
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const numericAmount = Number(amount.replace(',', '.'))
-    if (isSaving || !categoryId || !Number.isFinite(numericAmount) || numericAmount <= 0) {
-      setError('Ingresa un monto positivo y una categoría.')
+    if (submitRef.current || isSaving) return
+    const numericAmount = parsePositiveAmount(amount)
+    if (numericAmount === null) {
+      setError('Ingresa un importe mayor que cero, con máximo dos decimales.')
+      return
+    }
+    if (!categoryId || !availableCategories.some((category) => category.id === categoryId)) {
+      setError(`Selecciona una categoría compatible con ${transactionType === 'expense' ? 'gasto' : 'ingreso'}.`)
+      return
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      setError('Selecciona una fecha válida para el movimiento.')
       return
     }
 
+    submitRef.current = true
     setIsSaving(true)
     setError(null)
-    const result = await onSubmit({
-      transaction_type: transactionType,
-      amount: numericAmount,
-      category_id: categoryId,
-      description: description.trim() || null,
-      occurred_on: date,
-      idempotency_key: idempotencyKey,
-    })
-    setIsSaving(false)
+    let result: string | null
+    try {
+      result = await onSubmit({
+        transaction_type: transactionType,
+        amount: numericAmount,
+        category_id: categoryId,
+        description: description.trim() || null,
+        occurred_on: date,
+        idempotency_key: idempotencyKey,
+      })
+    } catch {
+      result = 'No pudimos guardar el movimiento. Revisa la conexión e inténtalo nuevamente.'
+    } finally {
+      submitRef.current = false
+      setIsSaving(false)
+    }
     if (result) {
       setError(result)
       return
@@ -329,26 +349,35 @@ function MovementForm({ spaceName, categories, onClose, onSubmit }: { spaceName:
   }
 
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
-      <section className="movement-modal" role="dialog" aria-modal="true" aria-labelledby="form-title" onMouseDown={(event) => event.stopPropagation()}>
+    <div className="modal-backdrop" role="presentation" onMouseDown={() => { if (!isSaving) onClose() }}>
+      <section className="movement-modal compact-movement-modal" role="dialog" aria-modal="true" aria-labelledby="form-title" onMouseDown={(event) => event.stopPropagation()}>
         <header>
           <div><p className="eyebrow">NUEVO MOVIMIENTO</p><h2 id="form-title">Registrar movimiento</h2></div>
           <button className="close-button" onClick={onClose} aria-label="Cerrar formulario" disabled={isSaving}><Icon name="close" /></button>
         </header>
-        <form onSubmit={submit}>
-          <div className="type-toggle">
-            <button type="button" className={transactionType === 'expense' ? 'selected' : ''} onClick={() => selectType('expense')} disabled={isSaving}>Gasto</button>
-            <button type="button" className={transactionType === 'income' ? 'selected' : ''} onClick={() => selectType('income')} disabled={isSaving}>Ingreso</button>
+        <form className="compact-movement-form" onSubmit={submit}>
+          <div className="movement-form-body">
+            <div className="selected-space compact-space"><span>Espacio</span><strong>{spaceName}</strong></div>
+            <div className={`type-toggle ${transactionType}`}>
+              <button type="button" className={transactionType === 'expense' ? 'selected' : ''} onClick={() => selectType('expense')} disabled={isSaving}>Gasto</button>
+              <button type="button" className={transactionType === 'income' ? 'selected' : ''} onClick={() => selectType('income')} disabled={isSaving}>Ingreso</button>
+            </div>
+            <label className="amount-field compact-amount">Importe <div><span>S/</span><input value={amount} onChange={(event) => { setAmount(event.target.value); setError(null) }} inputMode="decimal" placeholder="0.00" autoFocus disabled={isSaving} /></div></label>
+
+            <fieldset className="category-fieldset"><legend>Categoría</legend>
+              {recentCategories.length > 0 && <div className="recent-categories" aria-label="Categorías usadas recientemente">{recentCategories.map((category) => <button type="button" className={categoryId === category.id ? 'selected' : ''} key={category.id} onClick={() => { setCategoryId(category.id); setError(null) }} disabled={isSaving}>{category.name}</button>)}</div>}
+              <span className="select-wrap"><select value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setError(null) }} disabled={isSaving} required><option value="" disabled>{categories.length === 0 ? 'Cargando categorías…' : 'Ver todas las categorías'}</option>{availableCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select><Icon name="chevron" size={17} /></span>
+            </fieldset>
+
+            <fieldset className="date-fieldset"><legend>Fecha</legend><div className="date-presets"><button type="button" className={datePreset === 'today' ? 'selected' : ''} onClick={() => { setDate(today); setError(null) }} disabled={isSaving}>Hoy</button><button type="button" className={datePreset === 'yesterday' ? 'selected' : ''} onClick={() => { setDate(yesterday); setError(null) }} disabled={isSaving}>Ayer</button><button type="button" className={datePreset === 'other' ? 'selected' : ''} onClick={() => setDate('')} disabled={isSaving}>Otra fecha</button></div>{datePreset === 'other' && <span className="input-with-icon other-date"><input type="date" value={date} onChange={(event) => { setDate(event.target.value); setError(null) }} disabled={isSaving} required /><Icon name="calendar" size={17} /></span>}</fieldset>
+
+            <details className="optional-description" open={descriptionOpen} onToggle={(event) => setDescriptionOpen(event.currentTarget.open)}>
+              <summary>{description ? 'Descripción' : 'Agregar descripción (opcional)'}</summary>
+              <input type="text" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} placeholder={transactionType === 'expense' ? '¿En qué fue este gasto?' : '¿De dónde proviene este ingreso?'} disabled={isSaving} />
+            </details>
+            {error && <p className="form-error" role="alert">{error}</p>}
           </div>
-          <label className="amount-field">Monto <div><span>S/</span><input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" placeholder="0.00" autoFocus disabled={isSaving} /></div></label>
-          <div className="form-grid">
-            <label>Categoría <span className="select-wrap"><select value={categoryId} onChange={(event) => setCategoryId(event.target.value)} disabled={isSaving} required><option value="" disabled>{categories.length === 0 ? 'Cargando categorías…' : 'Selecciona una categoría'}</option>{availableCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select><Icon name="chevron" size={17} /></span></label>
-            <label>Fecha <span className="input-with-icon"><input type="date" value={date} onChange={(event) => setDate(event.target.value)} disabled={isSaving} /><Icon name="calendar" size={17} /></span></label>
-          </div>
-          <label>Descripción <input type="text" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} placeholder={transactionType === 'expense' ? '¿En qué fue este gasto?' : '¿De dónde proviene este ingreso?'} disabled={isSaving} /></label>
-          <div className="selected-space"><span>Se guardará en</span><strong>{spaceName}</strong></div>
-          {error && <p className="form-error" role="alert">{error}</p>}
-          <div className="form-actions"><button type="button" onClick={onClose} disabled={isSaving}>Cancelar</button><button type="submit" disabled={isSaving || availableCategories.length === 0}>{isSaving ? 'Guardando…' : 'Guardar movimiento'}</button></div>
+          <div className="form-actions movement-form-footer"><button type="button" onClick={onClose} disabled={isSaving}>Cancelar</button><button type="submit" disabled={isSaving || availableCategories.length === 0}>{isSaving ? 'Guardando…' : `Guardar ${transactionType === 'expense' ? 'gasto' : 'ingreso'}`}</button></div>
         </form>
       </section>
     </div>

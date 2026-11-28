@@ -12,7 +12,7 @@ button { cursor: pointer; }
 .auth-form label { display: block; color: #536159; font-size: 11px; font-weight: 800; margin-bottom: 15px; }.auth-form input { width: 100%; border: 1px solid #d9e2dc; background: #fff; outline: 0; border-radius: 8px; color: #263c32; padding: 11px; margin-top: 6px; font-size: 13px; }.auth-form input:focus { border-color: #4a9876; box-shadow: 0 0 0 3px #4a987622; }
 .auth-submit { width: 100%; border: 1px solid #266c53; border-radius: 9px; padding: 12px; color: #fff; background: #266c53; font-size: 13px; font-weight: 800; }.auth-submit:disabled, .auth-switch button:disabled { cursor: not-allowed; opacity: .65; }.auth-message { display: flex; flex-direction: column; gap: 4px; margin: 0 0 15px; padding: 11px; border-radius: 8px; font-size: 12px; line-height: 1.45; }.auth-message.error { color: #9c422f; background: #fff0ec; }.auth-message.success { color: #286248; background: #eaf6ee; }.auth-message strong { font-size: 13px; }.auth-link { width: fit-content; border: 0; padding: 4px 0 0; background: none; color: #266c53; font-size: 12px; font-weight: 800; }.auth-switch { margin: 20px 0 0; text-align: center; color: #718078; font-size: 12px; }.auth-switch button { border: 0; padding: 0; color: #266c53; background: none; font-weight: 800; }.auth-loading { color: #527063; font-size: 13px; font-weight: 700; }
 .sidebar { display: none; }
-.main-content { width: 100%; min-width: 0; max-width: 720px; margin: 0 auto; padding: 36px 20px 112px; }
+.main-content { width: 100%; min-width: 0; max-width: 720px; margin: 0 auto; padding: calc(36px + env(safe-area-inset-top)) 20px calc(112px + env(safe-area-inset-bottom)); }
 .page-header, .section-heading, .balance-top, .balance-stats, .transaction, .budget-title, .budget-foot, .profile, .brand, .movement-modal header, .form-actions { display: flex; align-items: center; }
 .page-header, .section-heading, .budget-title, .budget-foot { justify-content: space-between; }
 .eyebrow { margin: 0 0 7px; color: #71807a; font-size: 10px; font-weight: 800; letter-spacing: .11em; }
@@ -39,7 +39,7 @@ h1, h2, p { margin-top: 0; } h1 { margin-bottom: 0; font-size: 28px; letter-spac
 @media (max-width: 540px) {
   .auth-page { padding: 16px; }
   .auth-card, .offline-card { width: 100%; padding: 22px 18px; }
-  .main-content { padding: 24px 16px calc(140px + env(safe-area-inset-bottom)); }
+  .main-content { padding: calc(24px + env(safe-area-inset-top)) 16px calc(140px + env(safe-area-inset-bottom)); }
   .page-header { align-items: stretch; flex-direction: column; gap: 15px; }
   .page-header h1 { font-size: clamp(22px, 7vw, 27px); line-height: 1.12; }
   .header-selectors { display: grid; width: 100%; grid-template-columns: minmax(96px, .72fr) minmax(0, 1.28fr); gap: 8px; }
@@ -707,4 +707,40 @@ body.transaction-menu-open .floating-add { opacity: 0; pointer-events: none; }
   .settings-space-list button { min-height: 52px; }
   .generated-code { grid-template-columns: 1fr; }
   .generated-code button { width: 100%; min-height: 42px; }
+}
+
+/* Interacciones móviles, paneles y áreas seguras. */
+body.movement-dialog-open,
+body.balance-dialog-open,
+body.transaction-detail-open,
+body.recurring-review-open { overflow: hidden; }
+body.movement-dialog-open .floating-add,
+body.balance-dialog-open .floating-add,
+body.transaction-detail-open .floating-add,
+body.transaction-menu-open .floating-add,
+body.recurring-payment-active .floating-add,
+body.recurring-review-open .floating-add { visibility: hidden; pointer-events: none; }
+.modal-backdrop { height: 100dvh; }
+.movement-modal { max-height: 93dvh; }
+.balance-dialog-body,
+.balance-dialog-body > label { width: 100%; min-width: 0; max-width: 100%; }
+.balance-dialog input[type="date"] { display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.balance-dialog input[type="date"]::-webkit-date-and-time-value { min-width: 0; text-align: left; }
+.transaction-detail { display: flex; flex-direction: column; overflow: hidden; }
+.transaction-detail header,
+.transaction-detail-amount,
+.transaction-detail footer { flex: 0 0 auto; }
+.transaction-detail dl { min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
+
+@media (max-width: 540px) {
+  .compact-movement-modal { height: min(100dvh, 760px); max-height: 100dvh; }
+  .compact-movement-modal > header { padding-top: max(14px, env(safe-area-inset-top)); }
+  .balance-dialog-backdrop,
+  .payment-review-backdrop,
+  .transaction-detail-backdrop { height: 100dvh; }
+  .balance-dialog,
+  .payment-review { height: 100dvh; max-height: 100dvh; }
+  .transaction-detail { max-height: calc(100dvh - max(12px, env(safe-area-inset-top))); }
+  .transaction-menu > div,
+  .recurring-menu-popover { position: fixed; z-index: 40; top: auto; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); width: min(210px, calc(100vw - 24px)); }
 }

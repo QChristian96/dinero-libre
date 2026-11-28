@@ -193,7 +193,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
         {section === 'inicio' ? <Home userFirstName={userDisplayName?.split(/\s+/)[0] ?? null} spaces={spaces} transactions={transactions} budget={budget} summary={monthlySummary} freeMoney={freeMoney} accumulated={accumulatedBalance} userId={userId} month={selectedMonth} onMonthChange={setSelectedMonth} notice={transactionNotice} onUpdate={updateTransaction} onDelete={deleteTransaction} onOpenForm={openForm} onOpenPlanning={() => navigate('planificacion')} onOpenMovements={() => navigate('movimientos')} onRetryFinancialData={() => { transactions.refresh(); recurringExpenses.refresh(); monthlySavings.refresh(); accumulatedBalance.refresh() }} /> : section === 'movimientos' ? <MovementsSection transactions={transactions} spaceId={spaces.selectedSpace?.id ?? null} userId={userId} month={selectedMonth} onMonthChange={setSelectedMonth} notice={transactionNotice} onUpdate={updateTransaction} onDelete={deleteTransaction} onOpenForm={openForm} /> : section === 'planificacion' ? <PlanningSection transactions={transactions} budget={budget} recurringExpenses={recurringExpenses} monthlySavings={monthlySavings} month={selectedMonth} spaceName={spaces.selectedSpace?.name ?? null} onMonthChange={setSelectedMonth} onPaymentsRecorded={refreshAfterRecurringPayments} /> : section === 'configuracion' ? <SpacesPanel userId={userId} userEmail={userEmail} displayName={userDisplayName} spaces={spaces.spaces} selectedSpace={spaces.selectedSpace} isLoading={spaces.isLoading} error={spaces.error} onRetry={spaces.retry} onSelectSpace={spaces.selectSpace} onUserUpdated={onUserUpdated} onSignOut={signOut} /> : <EmptySection section={section} onOpenForm={openForm} onSignOut={signOut} />}
       </main>
 
-      <button className="floating-add" onClick={openForm} aria-label="Registrar movimiento"><Icon name="plus" size={25} /></button>
+      {section === 'inicio' && !formOpen && <button className="floating-add" onClick={openForm} aria-label="Registrar movimiento"><Icon name="plus" size={25} /></button>}
       <nav className="bottom-nav" aria-label="Navegación móvil">{navItems.map((item) => <NavButton key={item.id} item={item} active={section === item.id} onClick={() => navigate(item.id)} />)}</nav>
       {formOpen && spaces.selectedSpace && <MovementForm spaceName={spaces.selectedSpace.name} categories={transactions.categories} recentTransactions={transactions.transactions} onClose={closeForm} onSubmit={saveTransaction} />}
     </div>
@@ -298,6 +298,11 @@ function MovementForm({ spaceName, categories, recentTransactions, onClose, onSu
     .map((id) => availableCategories.find((category) => category.id === id))
     .filter((category): category is Category => Boolean(category))
   const datePreset = getDatePreset(date, today, yesterday)
+
+  useEffect(() => {
+    document.body.classList.add('movement-dialog-open')
+    return () => document.body.classList.remove('movement-dialog-open')
+  }, [])
 
   const selectType = (type: TransactionType) => {
     setTransactionType(type)

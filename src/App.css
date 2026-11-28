@@ -315,3 +315,84 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .recurring-status { align-self: center; }
   .recurring-menu summary { width: 42px; height: 38px; }
 }
+
+/* Saldo acumulado y conciliaciones (migración 009). */
+body.balance-dialog-open { overflow: hidden; }
+.accumulated-card { margin-top: 24px; padding: 18px; border: 1px solid #d9e6de; border-radius: 16px; background: linear-gradient(145deg, #fff, #f3f8f4); box-shadow: 0 9px 22px #25433412; }
+.accumulated-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.accumulated-heading h2 { font-size: 15px; }
+.accumulated-card > strong { display: block; margin-top: 10px; color: #1f5b45; font-size: 31px; letter-spacing: -.05em; }
+.accumulated-card > p { margin: 4px 0 15px; color: #6d7c74; font-size: 11px; line-height: 1.45; }
+.reconcile-action { min-height: 40px; flex: 0 0 auto; padding: 7px 10px; border: 1px solid #cfe0d5; border-radius: 8px; background: #fff; }
+.accumulated-available { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 12px; border-radius: 10px; color: #4e6259; background: #eaf4ed; font-size: 11px; }
+.accumulated-available b { color: #215e49; font-size: 15px; white-space: nowrap; }
+.accumulated-available small { grid-column: 1 / -1; color: #66776e; font-size: 9px; line-height: 1.4; }
+.balance-breakdown { margin-top: 11px; border-top: 1px solid #e1e9e4; padding-top: 10px; }
+.balance-breakdown summary, .balance-history > summary { color: #2e6b54; cursor: pointer; font-size: 11px; font-weight: 800; }
+.balance-breakdown > div { display: grid; gap: 6px; margin-top: 10px; }
+.balance-breakdown > div span { display: flex; justify-content: space-between; gap: 12px; color: #65746c; font-size: 10px; }
+.balance-breakdown b { color: #304d41; white-space: nowrap; }
+.balance-breakdown > p { margin: 9px 0 0; padding: 8px; border-radius: 7px; color: #76621f; background: #fff6dc; font-size: 9px; line-height: 1.4; }
+.balance-loading { min-height: 120px; display: grid; place-items: center; color: #64756c; text-align: center; }
+.balance-loading p { margin: 0; font-size: 12px; }
+.balance-loading.error { color: #994733; background: #fff4f0; }
+.balance-notice { margin: 10px 0 0; padding: 10px; border-radius: 8px; color: #315f4c; background: #eaf4ed; font-size: 11px; line-height: 1.45; }
+.balance-history { margin-top: 11px; padding: 13px 15px; border: 1px solid #e0e8e3; border-radius: 12px; background: #fff; }
+.balance-history > summary { display: flex; justify-content: space-between; align-items: center; list-style: none; }
+.balance-history > summary::-webkit-details-marker { display: none; }
+.balance-history > summary span { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 50%; color: #416153; background: #edf3ef; font-size: 9px; }
+.balance-history > .transaction-state { margin-top: 11px; }
+.reconciliation-list { display: grid; gap: 8px; margin-top: 12px; }
+.reconciliation-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 10px; border: 1px solid #e4eae6; border-radius: 9px; background: #fafcfa; }
+.reconciliation-row > div strong, .reconciliation-row > div span { display: block; }
+.reconciliation-row > div strong { color: #294d40; font-size: 13px; }
+.reconciliation-row > div span { margin-top: 2px; color: #748179; font-size: 9px; }
+.reconciliation-row > p { grid-column: 1 / -1; margin: 4px 0 0; color: #5f6f67; font-size: 10px; line-height: 1.4; }
+.reconciliation-row > small { color: #829088; font-size: 9px; }
+.reconciliation-row > button { justify-self: end; }
+.reconciliation-row.reversed { background: #f4f5f4; }
+.reconciliation-row.reversal { border-style: dashed; }
+.reconciliation-state { align-self: start; padding: 3px 6px; border-radius: 5px; color: #286248; background: #e5f3ea; font-size: 8px; font-weight: 900; text-transform: uppercase; }
+.reconciliation-state.reversed { color: #6a7770; background: #e9edeb; }
+.reconciliation-state.reversal { color: #765d18; background: #fff4d9; }
+.balance-dialog-backdrop { position: fixed; z-index: 30; inset: 0; display: grid; place-items: center; padding: 20px; background: #19352b8c; }
+.balance-dialog { display: flex; flex-direction: column; width: min(100%, 520px); max-height: min(92vh, 760px); overflow: hidden; border-radius: 18px; background: #fbfcfa; box-shadow: 0 20px 50px #162d2440; }
+.balance-dialog header { display: flex; align-items: center; justify-content: space-between; flex: 0 0 auto; padding: 17px 18px 13px; border-bottom: 1px solid #e2e8e4; }
+.balance-dialog header h2 { font-size: 19px; }
+.balance-dialog-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 15px 18px; }
+.balance-dialog-body > label { display: grid; gap: 5px; margin-bottom: 12px; color: #536159; font-size: 10px; font-weight: 800; }
+.balance-dialog input, .balance-dialog select, .balance-dialog textarea { width: 100%; min-width: 0; border: 1px solid #d9e2dc; border-radius: 8px; padding: 10px; color: #263c32; background: #fff; outline: 0; font: inherit; font-size: 13px; resize: vertical; }
+.balance-dialog input:focus, .balance-dialog select:focus, .balance-dialog textarea:focus { border-color: #4a9876; box-shadow: 0 0 0 3px #4a987622; }
+.money-input { display: flex; align-items: center; border: 1px solid #d9e2dc; border-radius: 8px; background: #fff; }
+.money-input:focus-within { border-color: #4a9876; box-shadow: 0 0 0 3px #4a987622; }
+.money-input i { padding-left: 10px; color: #286248; font-size: 13px; font-style: normal; }
+.money-input input { margin: 0; border: 0; box-shadow: none !important; font-size: 18px; font-weight: 800; }
+.reconciliation-calculated, .reconciliation-difference { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 10px; border-radius: 8px; color: #607168; background: #edf3ef; font-size: 10px; }
+.reconciliation-calculated strong, .reconciliation-difference strong { color: #285c47; font-size: 13px; }
+.reconciliation-difference.zero strong { color: #68766f; }
+.forgotten-movement { width: 100%; min-height: 42px; border: 1px solid #d7e2db; border-radius: 8px; padding: 9px; color: #286248; background: #fff; font-size: 10px; font-weight: 800; }
+.reconciliation-review { display: grid; gap: 8px; }
+.reconciliation-review > p { margin: 0 0 3px; color: #66766e; font-size: 11px; }
+.reconciliation-review > span { display: flex; justify-content: space-between; gap: 14px; padding-bottom: 7px; border-bottom: 1px solid #edf1ee; color: #68776f; font-size: 10px; }
+.reconciliation-review b { max-width: 65%; color: #304d41; text-align: right; overflow-wrap: anywhere; }
+.reconciliation-review small { padding: 9px; border-radius: 7px; color: #765d18; background: #fff4d9; font-size: 9px; line-height: 1.4; }
+.balance-dialog footer { display: flex; justify-content: flex-end; gap: 8px; flex: 0 0 auto; padding: 11px 18px calc(11px + env(safe-area-inset-bottom)); border-top: 1px solid #e1e8e3; background: #fff; }
+.balance-dialog footer button { min-height: 42px; border: 1px solid #d8e1db; border-radius: 8px; padding: 9px 13px; color: #536159; background: #fff; font-size: 11px; font-weight: 800; }
+.balance-dialog footer button.primary { color: #fff; border-color: #266c53; background: #266c53; }
+.balance-dialog footer button:disabled { cursor: not-allowed; opacity: .6; }
+
+@media (max-width: 540px) {
+  .accumulated-card { margin-top: 18px; padding: 15px; }
+  .accumulated-card > strong { font-size: clamp(27px, 9vw, 32px); }
+  .accumulated-heading { align-items: center; }
+  .reconcile-action { padding-inline: 8px; }
+  .accumulated-available { grid-template-columns: 1fr; }
+  .accumulated-available b, .accumulated-available small { grid-column: 1; }
+  .balance-dialog-backdrop { display: block; padding: 0; background: #fbfcfa; }
+  .balance-dialog { width: 100%; height: 100%; max-height: none; border-radius: 0; box-shadow: none; }
+  .balance-dialog header { padding: max(12px, env(safe-area-inset-top)) 14px 11px; }
+  .balance-dialog-body { padding: 13px 14px; }
+  .balance-dialog input, .balance-dialog select, .balance-dialog textarea { font-size: 16px; }
+  .balance-dialog footer { padding: 9px 14px calc(9px + env(safe-area-inset-bottom)); }
+  .balance-dialog footer button { flex: 1; }
+}

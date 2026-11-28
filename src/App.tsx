@@ -6,6 +6,7 @@ import TransactionsList from './components/TransactionsList'
 import BudgetPanel from './components/BudgetPanel'
 import RecurringExpensesPanel from './components/RecurringExpensesPanel'
 import MonthlySavingsPanel from './components/MonthlySavingsPanel'
+import AccumulatedBalancePanel from './components/AccumulatedBalancePanel'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import { clearSpacesSelection, useSpaces } from './hooks/useSpaces'
 import { useTransactions, type Category, type TransactionInput, type TransactionType } from './hooks/useTransactions'
@@ -14,6 +15,7 @@ import { useBudget } from './hooks/useBudget'
 import { useRecurringExpenses } from './hooks/useRecurringExpenses'
 import { useMonthlySavings } from './hooks/useMonthlySavings'
 import { useFreeMoney } from './hooks/useFreeMoney'
+import { useAccumulatedBalance } from './hooks/useAccumulatedBalance'
 import './App.css'
 
 type Section = 'inicio' | 'movimientos' | 'planificacion' | 'configuracion'
@@ -128,6 +130,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
   const budget = useBudget(spaces.selectedSpace?.id ?? null, selectedMonth)
   const recurringExpenses = useRecurringExpenses(spaces.selectedSpace?.id ?? null, selectedMonth)
   const monthlySavings = useMonthlySavings(spaces.selectedSpace?.id ?? null, selectedMonth)
+  const accumulatedBalance = useAccumulatedBalance(spaces.selectedSpace?.id ?? null, selectedMonth)
   const monthlySummary = summarizeMonth(transactions.transactions, selectedMonth)
   const freeMoney = useFreeMoney(
     monthlySummary,
@@ -150,17 +153,18 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
     const error = await transactions.createTransaction(input)
     if (error) return error
     budget.refresh()
+    accumulatedBalance.refresh()
     setTransactionNotice('Movimiento guardado correctamente.')
     return null
   }
   const updateTransaction = async (id: string, values: Parameters<typeof transactions.updateTransaction>[1]) => {
     const error = await transactions.updateTransaction(id, values)
-    if (!error) budget.refresh()
+    if (!error) { budget.refresh(); accumulatedBalance.refresh() }
     return error
   }
   const deleteTransaction = async (id: string) => {
     const error = await transactions.deleteTransaction(id)
-    if (!error) budget.refresh()
+    if (!error) { budget.refresh(); accumulatedBalance.refresh() }
     return error
   }
   const signOut = async () => {
@@ -168,8 +172,8 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
     if (supabase) await supabase.auth.signOut()
   }
   const refreshAfterRecurringPayments = async () => {
-    const [transactionsSynced, recurringSynced] = await Promise.all([transactions.reload(), recurringExpenses.reload()])
-    return transactionsSynced && recurringSynced
+    const [transactionsSynced, recurringSynced, accumulatedSynced] = await Promise.all([transactions.reload(), recurringExpenses.reload(), accumulatedBalance.reload()])
+    return transactionsSynced && recurringSynced && accumulatedSynced
   }
   const navigate = (nextSection: Section) => {
     setSection(nextSection)
@@ -177,6 +181,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
       transactions.refresh()
       recurringExpenses.refresh()
       monthlySavings.refresh()
+      accumulatedBalance.refresh()
     }
   }
 
@@ -189,7 +194,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
       </aside>
 
       <main className="main-content">
-        {section === 'inicio' ? <Home userFirstName={userDisplayName?.split(/\s+/)[0] ?? null} spaces={spaces} transactions={transactions} budget={budget} summary={monthlySummary} freeMoney={freeMoney} userId={userId} month={selectedMonth} onMonthChange={setSelectedMonth} notice={transactionNotice} onUpdate={updateTransaction} onDelete={deleteTransaction} onOpenForm={openForm} onRetryFinancialData={() => { transactions.refresh(); recurringExpenses.refresh(); monthlySavings.refresh() }} /> : section === 'movimientos' ? <MovementsSection transactions={transactions} userId={userId} month={selectedMonth} onMonthChange={setSelectedMonth} notice={transactionNotice} onUpdate={updateTransaction} onDelete={deleteTransaction} onOpenForm={openForm} /> : section === 'planificacion' ? <PlanningSection transactions={transactions} budget={budget} recurringExpenses={recurringExpenses} monthlySavings={monthlySavings} month={selectedMonth} onMonthChange={setSelectedMonth} onPaymentsRecorded={refreshAfterRecurringPayments} /> : section === 'configuracion' ? <SpacesPanel userId={userId} userEmail={userEmail} displayName={userDisplayName} spaces={spaces.spaces} selectedSpace={spaces.selectedSpace} isLoading={spaces.isLoading} error={spaces.error} onRetry={spaces.retry} onSelectSpace={spaces.selectSpace} onUserUpdated={onUserUpdated} onSignOut={signOut} /> : <EmptySection section={section} onOpenForm={openForm} onSignOut={signOut} />}
+        {section === 'inicio' ? <Home userFirstName={userDisplayName?.split(/\s+/)[0] ?? null} spaces={spaces} transactions={transactions} budget={budget} summary={monthlySummary} freeMoney={freeMoney} accumulated={accumulatedBalance} userId={userId} month={selectedMonth} onMonthChange={setSelectedMonth} notice={transactionNotice} onUpdate={updateTransaction} onDelete={deleteTransaction} onOpenForm={openForm} onRetryFinancialData={() => { transactions.refresh(); recurringExpenses.refresh(); monthlySavings.refresh(); accumulatedBalance.refresh() }} /> : section === 'movimientos' ? <MovementsSection transactions={transactions} userId={userId} month={selectedMonth} onMonthChange={setSelectedMonth} notice={transactionNotice} onUpdate={updateTransaction} onDelete={deleteTransaction} onOpenForm={openForm} /> : section === 'planificacion' ? <PlanningSection transactions={transactions} budget={budget} recurringExpenses={recurringExpenses} monthlySavings={monthlySavings} month={selectedMonth} onMonthChange={setSelectedMonth} onPaymentsRecorded={refreshAfterRecurringPayments} /> : section === 'configuracion' ? <SpacesPanel userId={userId} userEmail={userEmail} displayName={userDisplayName} spaces={spaces.spaces} selectedSpace={spaces.selectedSpace} isLoading={spaces.isLoading} error={spaces.error} onRetry={spaces.retry} onSelectSpace={spaces.selectSpace} onUserUpdated={onUserUpdated} onSignOut={signOut} /> : <EmptySection section={section} onOpenForm={openForm} onSignOut={signOut} />}
       </main>
 
       <button className="floating-add" onClick={openForm} aria-label="Registrar movimiento"><Icon name="plus" size={25} /></button>
@@ -203,10 +208,11 @@ function NavButton({ item, active, onClick }: { item: { id: Section; label: stri
   return <button className={`nav-button ${active ? 'active' : ''}`} onClick={onClick}><Icon name={item.icon} /><span>{item.label}</span></button>
 }
 
-function Home({ userFirstName, spaces, transactions, budget, summary, freeMoney, userId, month, onMonthChange, notice, onUpdate, onDelete, onOpenForm, onRetryFinancialData }: { userFirstName: string | null; spaces: ReturnType<typeof useSpaces>; transactions: ReturnType<typeof useTransactions>; budget: ReturnType<typeof useBudget>; summary: ReturnType<typeof summarizeMonth>; freeMoney: ReturnType<typeof useFreeMoney>; userId: string; month: string; onMonthChange: (month: string) => void; notice: string | null; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction']; onOpenForm: () => void; onRetryFinancialData: () => void }) {
+function Home({ userFirstName, spaces, transactions, budget, summary, freeMoney, accumulated, userId, month, onMonthChange, notice, onUpdate, onDelete, onOpenForm, onRetryFinancialData }: { userFirstName: string | null; spaces: ReturnType<typeof useSpaces>; transactions: ReturnType<typeof useTransactions>; budget: ReturnType<typeof useBudget>; summary: ReturnType<typeof summarizeMonth>; freeMoney: ReturnType<typeof useFreeMoney>; accumulated: ReturnType<typeof useAccumulatedBalance>; userId: string; month: string; onMonthChange: (month: string) => void; notice: string | null; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction']; onOpenForm: () => void; onRetryFinancialData: () => void }) {
   const budgetProgress = budget.budget ? calculateBudgetProgress(budget.budget.amount, summary.expenseCents) : null
   return <>
     <header className="page-header"><div><p className="eyebrow">RESUMEN FINANCIERO</p><h1>{userFirstName ? `Hola, ${userFirstName}` : '¡Hola'} <span>👋</span></h1></div><div className="header-selectors"><MonthSelector month={month} onChange={onMonthChange} /><SpaceSelector spaces={spaces} /></div></header>
+    <AccumulatedBalancePanel accumulated={accumulated} freeMoney={freeMoney} month={month} currentUserId={userId} onOpenMovement={onOpenForm} />
     <MonthlySummary summary={summary} freeMoney={freeMoney} onRetry={onRetryFinancialData} />
     <section className="section-block budget-section"><div className="section-heading"><div><p className="eyebrow">PRESUPUESTO GLOBAL</p><h2>Presupuesto</h2></div></div><BudgetPanel budgetAmount={budget.budget?.amount ?? null} progress={budgetProgress} isLoading={budget.isLoading || transactions.isLoading} error={budget.error} onRetry={budget.refresh} onSave={budget.saveBudget} onDelete={budget.deleteBudget} /></section>
     <section className="section-block"><div className="section-heading"><div><p className="eyebrow">DATOS REALES DEL ESPACIO</p><h2>Movimientos recientes</h2></div></div><TransactionContent transactions={transactions} userId={userId} month={month} limit={4} editable={false} onUpdate={onUpdate} onDelete={onDelete} />{notice && <p className="transaction-state success" role="status">{notice}</p>}</section>
@@ -254,7 +260,7 @@ function MonthlySummary({ summary, freeMoney, onRetry }: { summary: ReturnType<t
   if (freeMoney.status === 'error') return <section className="balance-card summary-state">No pudimos calcular tu disponibilidad mensual. <button onClick={onRetry}>Reintentar</button></section>
   const result = freeMoney.result
   if (!result) return <section className="balance-card summary-state">No hay datos suficientes para calcular tu disponibilidad mensual.</section>
-  return <section className="balance-card free-money-card"><div className="balance-top"><span>DINERO LIBRE</span></div><strong>{formatPen(result.freeMoneyCents)}</strong><p>{freeMoney.status === 'empty' ? 'Sin obligaciones ni reservas configuradas este mes.' : 'Disponibilidad mensual estimada; no es saldo bancario.'}</p><div className="free-money-breakdown"><span>Balance mensual <b>{formatPen(summary.balanceCents)}</b></span><span>Obligaciones pendientes <b>- {formatPen(result.pendingRecurringCents)}</b></span><span>Ahorro reservado <b>- {formatPen(result.savingsReservedCents)}</b></span></div><div className="balance-stats"><div><span className="stat-icon income"><Icon name="arrow-up" size={17} /></span><p>Ingresos <b>{formatPen(summary.incomeCents)}</b></p></div><div><span className="stat-icon expense"><Icon name="arrow-down" size={17} /></span><p>Gastos <b>{formatPen(summary.expenseCents)}</b></p></div></div></section>
+  return <section className="balance-card free-money-card"><div className="balance-top"><span>RESULTADO MENSUAL · DINERO LIBRE</span></div><strong>{formatPen(result.freeMoneyCents)}</strong><p>{freeMoney.status === 'empty' ? 'Sin obligaciones ni reservas configuradas este mes.' : 'Estimación exclusiva del mes seleccionado; no es el saldo acumulado.'}</p><div className="free-money-breakdown"><span>Balance mensual <b>{formatPen(summary.balanceCents)}</b></span><span>Obligaciones pendientes <b>- {formatPen(result.pendingRecurringCents)}</b></span><span>Ahorro reservado <b>- {formatPen(result.savingsReservedCents)}</b></span></div><div className="balance-stats"><div><span className="stat-icon income"><Icon name="arrow-up" size={17} /></span><p>Ingresos del mes <b>{formatPen(summary.incomeCents)}</b></p></div><div><span className="stat-icon expense"><Icon name="arrow-down" size={17} /></span><p>Gastos del mes <b>{formatPen(summary.expenseCents)}</b></p></div></div></section>
 }
 
 function MovementsSection({ transactions, userId, month, onMonthChange, notice, onUpdate, onDelete, onOpenForm }: { transactions: ReturnType<typeof useTransactions>; userId: string; month: string; onMonthChange: (month: string) => void; notice: string | null; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction']; onOpenForm: () => void }) {

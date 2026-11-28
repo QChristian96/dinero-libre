@@ -177,54 +177,97 @@ function SpacesPanel({ userId, userEmail, displayName, spaces, selectedSpace, is
   const selectedIsOwnedShared = selectedSpace?.kind === 'shared' && selectedSpace.owner_id === userId
   const selectedMembersAreLoaded = selectedSpace?.kind === 'shared' && membersSpaceId === selectedSpace.id
 
-  return <section className="spaces-panel" aria-labelledby="spaces-title">
-    <header className="spaces-header"><div><p className="eyebrow">ESPACIOS FINANCIEROS</p><h1 id="spaces-title">Tus espacios</h1><p>Tu espacio personal y los espacios compartidos a los que perteneces.</p></div></header>
+  return <section className="settings-panel" aria-labelledby="settings-title">
+    <header className="settings-header">
+      <p className="eyebrow">CONFIGURACIÓN</p>
+      <h1 id="settings-title">Configuración</h1>
+      <p>Administra tu cuenta y los espacios que compartes.</p>
+    </header>
 
-    {isLoading && <p className="spaces-state">Cargando tus espacios…</p>}
-    {error && <div className="spaces-state error"><span>{error}</span><button onClick={onRetry}>Reintentar</button></div>}
-    {!isLoading && !error && spaces.length === 0 && <p className="spaces-state">Aún no tienes espacios disponibles.</p>}
+    <section className="settings-section" aria-labelledby="account-title">
+      <h2 id="account-title" className="settings-section-title">Mi cuenta</h2>
+      <div className="settings-surface">
+        <div className="account-row">
+          <span className="member-avatar" aria-hidden="true">{memberInitials(displayName)}</span>
+          <div><strong>{displayName ?? 'Tu cuenta'}</strong><span>{userEmail || 'Cuenta de Dinero Libre'}</span></div>
+        </div>
+        <details className="settings-disclosure">
+          <summary><span><strong>Nombre visible</strong><small>Cambia cómo aparece tu nombre</small></span><b>Editar</b></summary>
+          <form className="settings-form" onSubmit={updateProfile}>
+            <label>Nombre<input value={profileName} onChange={(event) => setProfileName(event.target.value)} maxLength={80} placeholder="Tu nombre" autoComplete="name" disabled={busyAction !== null} required /></label>
+            <button className="spaces-primary" type="submit" disabled={busyAction !== null || profileName.trim().length < 2}>{busyAction === 'profile' ? 'Guardando…' : 'Guardar cambios'}</button>
+            {profileMessage && <p className={`profile-feedback${profileMessage.startsWith('Perfil') ? ' success' : ''}`} role="status">{profileMessage}</p>}
+          </form>
+        </details>
+        <button className="settings-sign-out" type="button" onClick={onSignOut}><span><strong>Cerrar sesión</strong><small>Salir de tu cuenta en este dispositivo</small></span><b>Salir</b></button>
+      </div>
+    </section>
 
-    {!isLoading && !error && spaces.length > 0 && <label className="spaces-current">Espacio activo<select value={selectedSpace?.id ?? ''} onChange={(event) => selectSpace(event.target.value)}>{spaces.map((space) => <option value={space.id} key={space.id}>{space.name}{space.kind === 'personal' ? ' · Personal' : ' · Compartido'}</option>)}</select></label>}
+    <section className="settings-section" aria-labelledby="spaces-title">
+      <div className="settings-section-heading"><h2 id="spaces-title" className="settings-section-title">Mis espacios</h2>{!isLoading && !error && <span>{spaces.length}</span>}</div>
+      {isLoading && <p className="spaces-state">Cargando tus espacios…</p>}
+      {error && <div className="spaces-state error"><span>{error}</span><button onClick={onRetry}>Reintentar</button></div>}
+      {!isLoading && !error && spaces.length === 0 && <p className="spaces-state">Aún no tienes espacios disponibles.</p>}
 
-    <article className="spaces-card profile-card">
-      <div className="settings-card-heading"><span className="member-avatar">{memberInitials(displayName)}</span><div><h2>Editar perfil</h2><p>{userEmail || 'Cuenta de Dinero Libre'}</p></div></div>
-      <form onSubmit={updateProfile}>
-        <label>Nombre visible<input value={profileName} onChange={(event) => setProfileName(event.target.value)} maxLength={80} placeholder="Tu nombre" autoComplete="name" disabled={busyAction !== null} required /></label>
-        <button className="spaces-primary" type="submit" disabled={busyAction !== null || profileName.trim().length < 2}>{busyAction === 'profile' ? 'Guardando…' : 'Guardar perfil'}</button>
-      </form>
-      {profileMessage && <p className={`profile-feedback${profileMessage.startsWith('Perfil') ? ' success' : ''}`} role="status">{profileMessage}</p>}
-    </article>
-
-    {selectedSpace?.kind === 'shared' && <article className="spaces-card members-card">
-      <h2>Integrantes</h2>
-      <p>Personas que forman parte de <strong>{selectedSpace.name}</strong>.</p>
-      {(!selectedMembersAreLoaded || membersLoading) && <p className="members-state">Cargando integrantes…</p>}
-      {selectedMembersAreLoaded && membersError && <p className="members-state error" role="alert">{membersError}</p>}
-      {selectedMembersAreLoaded && !membersLoading && !membersError && <div className="members-list">
-        {members.map((member) => {
-          const isCurrentUser = member.user_id === userId
-          const visibleName = isCurrentUser ? displayName ?? 'Tú' : null
-          return <div className="member-row" key={member.user_id}>
-            <span className="member-avatar" aria-hidden="true">{memberInitials(visibleName)}</span>
-            <div><strong>{visibleName ?? 'Nombre no disponible'}</strong>{isCurrentUser && <small>Tú</small>}</div>
-            <span className={`member-role ${member.role}`}>{member.role === 'owner' ? 'Propietario' : 'Miembro'}</span>
+      <div className="settings-surface">
+        {selectedSpace && <div className="active-space-row">
+          <span className={`space-kind-icon ${selectedSpace.kind}`} aria-hidden="true">{selectedSpace.kind === 'personal' ? 'P' : 'C'}</span>
+          <div><small>Espacio activo</small><strong>{selectedSpace.name}</strong><span>{selectedSpace.kind === 'personal' ? 'Personal' : 'Compartido'}</span></div>
+          <b className="active-space-badge">Activo</b>
+        </div>}
+        {selectedSpace && spaces.length > 0 && <details className="settings-disclosure space-picker-disclosure">
+          <summary><span><strong>Ver y cambiar espacios</strong><small>Elige dónde trabajar</small></span><b>Cambiar</b></summary>
+          <div className="settings-space-list">
+            {spaces.map((space) => <button type="button" className={space.id === selectedSpace.id ? 'selected' : ''} aria-current={space.id === selectedSpace.id ? 'true' : undefined} onClick={() => selectSpace(space.id)} key={space.id}>
+              <span className={`space-kind-icon ${space.kind}`} aria-hidden="true">{space.kind === 'personal' ? 'P' : 'C'}</span>
+              <span><strong>{space.name}</strong><small>{space.kind === 'personal' ? 'Personal' : 'Compartido'}</small></span>
+              {space.id === selectedSpace.id && <b>Activo</b>}
+            </button>)}
           </div>
-        })}
-      </div>}
-      {selectedMembersAreLoaded && members.some((member) => member.user_id !== userId) && <p className="members-privacy-note">Los perfiles actuales solo permiten leer los datos propios. Por privacidad, el nombre de otros integrantes permanecerá oculto hasta que exista una forma autorizada de compartirlo.</p>}
-    </article>}
+        </details>}
+        <details className="settings-disclosure">
+          <summary><span><strong>Crear espacio compartido</strong><small>Para pareja, familia o equipo</small></span><b>Crear</b></summary>
+          <form className="settings-form" onSubmit={createSpace}><label>Nombre del espacio<input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder="Ej. Hogar" autoComplete="off" disabled={busyAction !== null} required /></label><button className="spaces-primary" type="submit" disabled={busyAction !== null || !name.trim()}>{busyAction === 'create' ? 'Creando…' : 'Crear espacio'}</button></form>
+        </details>
+        <details className="settings-disclosure">
+          <summary><span><strong>Unirme con un código</strong><small>Usa el código que recibiste</small></span><b>Unirme</b></summary>
+          <form className="settings-form" onSubmit={joinSpace}><label>Código de 8 caracteres<input className="invite-input" value={code} onChange={(event) => setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))} placeholder="ABCDEFGH" maxLength={8} autoCapitalize="characters" autoComplete="off" disabled={busyAction !== null} required /></label><button className="spaces-primary" type="submit" disabled={busyAction !== null || code.length !== 8}>{busyAction === 'join' ? 'Uniéndote…' : 'Unirme al espacio'}</button></form>
+        </details>
+      </div>
+    </section>
 
-    <div className="spaces-grid">
-      <article className="spaces-card"><h2>Crear espacio compartido</h2><p>Crea un espacio para organizarte con tu pareja, familia o equipo.</p><form onSubmit={createSpace}><label>Nombre del espacio<input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder="Ej. Hogar" disabled={busyAction !== null} required /></label><button className="spaces-primary" type="submit" disabled={busyAction !== null || !name.trim()}>{busyAction === 'create' ? 'Creando…' : 'Crear espacio'}</button></form></article>
-
-      <article className="spaces-card"><h2>Unirme con un código</h2><p>Ingresa el código de 8 caracteres que te compartieron.</p><form onSubmit={joinSpace}><label>Código de invitación<input className="invite-input" value={code} onChange={(event) => setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))} placeholder="ABCDEFGH" maxLength={8} autoCapitalize="characters" disabled={busyAction !== null} required /></label><button className="spaces-primary" type="submit" disabled={busyAction !== null || code.length !== 8}>{busyAction === 'join' ? 'Uniéndote…' : 'Unirme al espacio'}</button></form></article>
-    </div>
-
-    <article className="spaces-card invitation-card"><h2>Invitar a un espacio</h2>{selectedIsOwnedShared ? <><p>Genera un código para <strong>{selectedSpace.name}</strong>. Vence en 24 horas y se usa una sola vez.</p><button className="spaces-primary" type="button" onClick={generateInvitation} disabled={busyAction !== null}>{busyAction === 'invite' ? 'Generando…' : 'Generar código'}</button>{invitationCode && <div className="generated-code"><strong>{invitationCode}</strong><button type="button" onClick={copyInvitation}>{copied ? 'Copiado' : 'Copiar código'}</button><small>Cópialo y compártelo manualmente por WhatsApp.</small></div>}</> : <p>{selectedSpace?.kind === 'shared' ? 'Solo la persona propietaria puede generar códigos para este espacio.' : 'Selecciona un espacio compartido que te pertenezca para generar un código.'}</p>}</article>
-
-    {actionError && <p className="spaces-feedback error" role="alert">{actionError}</p>}
-    {message && <p className="spaces-feedback success" role="status">{message}</p>}
-    <button className="spaces-sign-out" onClick={onSignOut}>Cerrar sesión</button>
+    {selectedSpace?.kind === 'shared' && <section className="settings-section" aria-labelledby="sharing-title">
+      <h2 id="sharing-title" className="settings-section-title">Integrantes e invitaciones</h2>
+      <div className="settings-surface">
+        <details className="settings-disclosure">
+          <summary><span><strong>Integrantes</strong><small>Personas en {selectedSpace.name}</small></span><b>{selectedMembersAreLoaded && !membersLoading && !membersError ? members.length : 'Ver'}</b></summary>
+          <div className="settings-disclosure-content">
+            {(!selectedMembersAreLoaded || membersLoading) && <p className="members-state">Cargando integrantes…</p>}
+            {selectedMembersAreLoaded && membersError && <p className="members-state error" role="alert">{membersError}</p>}
+            {selectedMembersAreLoaded && !membersLoading && !membersError && <div className="members-list">
+              {members.map((member) => {
+                const isCurrentUser = member.user_id === userId
+                const visibleName = isCurrentUser ? displayName ?? 'Tú' : null
+                return <div className="member-row" key={member.user_id}>
+                  <span className="member-avatar" aria-hidden="true">{memberInitials(visibleName)}</span>
+                  <div><strong>{visibleName ?? 'Nombre no disponible'}</strong>{isCurrentUser && <small>Tú</small>}</div>
+                  <span className={`member-role ${member.role}`}>{member.role === 'owner' ? 'Propietario' : 'Miembro'}</span>
+                </div>
+              })}
+            </div>}
+            {selectedMembersAreLoaded && members.some((member) => member.user_id !== userId) && <p className="members-privacy-note">Por privacidad, los nombres de otros integrantes no están disponibles.</p>}
+          </div>
+        </details>
+        <details className="settings-disclosure">
+          <summary><span><strong>Invitar personas</strong><small>{selectedIsOwnedShared ? `Genera un código para ${selectedSpace.name}` : 'Disponible para el propietario'}</small></span><b>Invitar</b></summary>
+          <div className="settings-disclosure-content invitation-content">
+            {selectedIsOwnedShared ? <><p>El código vence en 24 horas y se usa una sola vez.</p><button className="spaces-primary" type="button" onClick={generateInvitation} disabled={busyAction !== null}>{busyAction === 'invite' ? 'Generando…' : 'Generar código'}</button>{invitationCode && <div className="generated-code"><strong>{invitationCode}</strong><button type="button" onClick={copyInvitation}>{copied ? 'Copiado' : 'Copiar código'}</button><small>Compártelo solo con la persona que deseas invitar.</small></div>}</> : <p>Solo la persona propietaria puede generar códigos para este espacio.</p>}
+          </div>
+        </details>
+      </div>
+    </section>}
+    {actionError && <p className="spaces-feedback settings-feedback error" role="alert">{actionError}</p>}
+    {message && <p className="spaces-feedback settings-feedback success" role="status">{message}</p>}
   </section>
 }
 

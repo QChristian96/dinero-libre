@@ -630,3 +630,81 @@ body.transaction-menu-open .floating-add { opacity: 0; pointer-events: none; }
   .movement-form-footer button { flex: 0 1 auto; }
   .movement-form-footer button[type="submit"] { flex: 1; min-width: 0; }
 }
+
+/* Configuración compacta: cuenta, espacios e invitaciones. */
+.settings-panel { width: 100%; padding-top: 4px; }
+.settings-header { margin-bottom: 25px; }
+.settings-header > p:last-child { max-width: 430px; margin: 8px 0 0; color: #718078; font-size: 13px; line-height: 1.5; }
+.settings-section { margin-top: 22px; }
+.settings-section-title { margin: 0 0 9px; color: #526159; font-size: 12px; font-weight: 900; letter-spacing: .02em; }
+.settings-section-heading { display: flex; align-items: center; justify-content: space-between; }
+.settings-section-heading > span { margin-bottom: 9px; padding: 3px 7px; border-radius: 999px; color: #65746c; background: #e9efeb; font-size: 10px; font-weight: 800; }
+.settings-surface { overflow: hidden; border: 1px solid #dfe7e2; border-radius: 13px; background: #fff; }
+.account-row, .active-space-row { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 14px; }
+.account-row > div, .active-space-row > div { min-width: 0; flex: 1; }
+.account-row strong, .account-row span, .active-space-row strong, .active-space-row span, .active-space-row small { display: block; }
+.account-row strong, .active-space-row strong { overflow: hidden; color: #273e34; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.account-row div > span { overflow: hidden; margin-top: 3px; color: #78857e; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.active-space-row { background: #f6faf7; }
+.active-space-row small { margin-bottom: 2px; color: #718078; font-size: 9px; font-weight: 800; text-transform: uppercase; }
+.active-space-row div > span { margin-top: 2px; color: #718078; font-size: 10px; }
+.space-kind-icon { display: grid; place-items: center; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 10px; color: #286248; background: #e0f0e6; font-size: 11px; font-weight: 900; }
+.space-kind-icon.shared { color: #5e5571; background: #eee8f5; }
+.active-space-badge { flex: 0 0 auto; padding: 4px 7px; border-radius: 999px; color: #286248; background: #dff0e5; font-size: 9px; text-transform: uppercase; }
+.settings-disclosure { border-top: 1px solid #e9eeeb; }
+.settings-disclosure > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 10px 14px; list-style: none; cursor: pointer; }
+.settings-disclosure > summary::-webkit-details-marker { display: none; }
+.settings-disclosure > summary > span { min-width: 0; flex: 1; }
+.settings-disclosure > summary strong, .settings-disclosure > summary small { display: block; }
+.settings-disclosure > summary strong { color: #33483f; font-size: 12px; }
+.settings-disclosure > summary small { margin-top: 2px; overflow: hidden; color: #7a8780; font-size: 10px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.settings-disclosure > summary > b { flex: 0 0 auto; color: #287058; font-size: 10px; }
+.settings-disclosure > summary > b::after { content: '›'; display: inline-block; margin-left: 6px; font-size: 15px; line-height: 0; transition: transform .15s ease; }
+.settings-disclosure[open] > summary > b::after { transform: rotate(90deg); }
+.settings-disclosure[open] > summary { background: #fbfcfb; }
+.settings-disclosure-content, .settings-form, .settings-space-list { border-top: 1px solid #edf1ee; }
+.settings-form { padding: 13px 14px 15px; background: #fbfcfb; }
+.settings-form label { display: block; color: #536159; font-size: 10px; font-weight: 800; }
+.settings-form input { width: 100%; margin-top: 6px; padding: 11px; border: 1px solid #d9e2dc; border-radius: 8px; outline: 0; color: #263c32; background: #fff; font-size: 13px; }
+.settings-form input:focus { border-color: #4a9876; box-shadow: 0 0 0 3px #4a987622; }
+.settings-sign-out { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; border: 0; border-top: 1px solid #e9eeeb; padding: 10px 14px; color: #934832; background: #fff; text-align: left; }
+.settings-sign-out span { min-width: 0; flex: 1; }
+.settings-sign-out strong, .settings-sign-out small { display: block; }
+.settings-sign-out strong { font-size: 12px; }
+.settings-sign-out small { margin-top: 2px; color: #85746f; font-size: 10px; font-weight: 500; }
+.settings-sign-out > b { font-size: 10px; }
+.settings-space-list { padding: 5px 10px; background: #fbfcfb; }
+.settings-space-list button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; border: 0; border-bottom: 1px solid #edf1ee; padding: 7px 4px; color: #34483f; background: transparent; text-align: left; }
+.settings-space-list button:last-child { border-bottom: 0; }
+.settings-space-list button > span:nth-child(2) { min-width: 0; flex: 1; }
+.settings-space-list button strong, .settings-space-list button small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-space-list button strong { font-size: 12px; }
+.settings-space-list button small { margin-top: 2px; color: #78857e; font-size: 10px; }
+.settings-space-list button > b { color: #287058; font-size: 9px; text-transform: uppercase; }
+.settings-space-list button.selected { color: #245b46; }
+.settings-space-list .space-kind-icon { width: 32px; height: 32px; border-radius: 9px; }
+.settings-disclosure-content { padding: 10px 14px 14px; background: #fbfcfb; }
+.invitation-content > p { margin: 0 0 10px; color: #718078; font-size: 11px; line-height: 1.45; }
+.settings-feedback { margin-top: 12px; margin-bottom: 0; }
+.settings-disclosure summary:focus-visible, .settings-sign-out:focus-visible, .settings-space-list button:focus-visible { outline: 3px solid #4a987644; outline-offset: -3px; }
+
+@media (min-width: 800px) {
+  .settings-panel { max-width: 680px; }
+  .settings-header { margin-bottom: 29px; }
+  .settings-section { margin-top: 25px; }
+}
+
+@media (max-width: 540px) {
+  .settings-header { margin-bottom: 19px; }
+  .settings-header > p:last-child { font-size: 12px; }
+  .settings-section { margin-top: 18px; }
+  .settings-disclosure > summary, .settings-sign-out { min-height: 58px; padding-inline: 12px; }
+  .account-row, .active-space-row { padding: 12px; }
+  .settings-form, .settings-disclosure-content { padding-inline: 12px; }
+  .settings-form input { font-size: 16px; }
+  .settings-form .spaces-primary { min-height: 44px; }
+  .settings-space-list { padding-inline: 8px; }
+  .settings-space-list button { min-height: 52px; }
+  .generated-code { grid-template-columns: 1fr; }
+  .generated-code button { width: 100%; min-height: 42px; }
+}

@@ -144,8 +144,8 @@ function RecurringExpensesPanel({
     const status = getRecurringStatus(expense.is_active, Boolean(payment), dueDate)
     const applicability = validityEnabled ? getRecurringApplicability(expense.starts_on, month) : 'applies'
     const startMonth = startDateToMonth(expense.starts_on)
-    const statusLabel = !expense.is_active ? 'inactivo' : payment ? 'pagado' : applicability === 'not_started' ? 'aún no inicia' : applicability === 'unknown' ? 'inicio sin definir' : status
-    const statusClass = !expense.is_active ? 'inactivo' : payment ? 'pagado' : applicability === 'not_started' ? 'programada' : applicability === 'unknown' ? 'sin-inicio' : status
+    const statusLabel = !expense.is_active ? 'inactivo' : payment ? 'pagado' : applicability === 'not_started' ? 'aún no inicia' : status
+    const statusClass = !expense.is_active ? 'inactivo' : payment ? 'pagado' : applicability === 'not_started' ? 'programada' : status
     return { expense, payment, paidCents, plannedCents, dueDate, status, applicability, startMonth, statusLabel, statusClass }
   })
   const visibleExpenseRows = expenseRows
@@ -160,6 +160,8 @@ function RecurringExpensesPanel({
       }
       return rank(left) - rank(right) || left.dueDate.localeCompare(right.dueDate) || left.expense.name.localeCompare(right.expense.name, 'es')
     })
+  const hasUnknownStarts = validityEnabled && expenseRows.some(({ applicability }) => applicability === 'unknown')
+  const hasSelectableVisibleExpenses = visibleExpenseRows.some(({ expense, payment, applicability }) => expense.is_active && !payment && applicability !== 'not_started')
 
   useEffect(() => {
     if (selectedExpenseIds.length === 0 || !isActiveView) return
@@ -355,6 +357,11 @@ function RecurringExpensesPanel({
         <button type="button" className={filter === 'all' ? 'active' : ''} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>Todas</button>
       </div>}
 
+      {(hasSelectableVisibleExpenses || hasUnknownStarts) && <div className="recurring-guidance">
+        {hasSelectableVisibleExpenses && <p id="recurring-selection-help"><span aria-hidden="true">✓</span> Selecciona obligaciones para revisar sus pagos. Solo se registran al confirmar.</p>}
+        {hasUnknownStarts && <p><span aria-hidden="true">i</span> Las obligaciones antiguas sin mes de inicio mantienen el tratamiento financiero anterior; no necesitas asignarles una fecha desconocida.</p>}
+      </div>}
+
       {expenses.length === 0 && !showCreate ? (
         <p className="transaction-state">No hay obligaciones registradas para este espacio.</p>
       ) : visibleExpenseRows.length === 0 ? (
@@ -375,28 +382,24 @@ function RecurringExpensesPanel({
                         checked={isSelected}
                         onChange={() => toggleExpense(expense)}
                         disabled={isBusy}
+                        aria-describedby="recurring-selection-help"
                       />
-                      <span className="sr-only">Seleccionar {expense.name} para pagar</span>
+                      <span className="sr-only">Seleccionar {expense.name} para revisar su pago</span>
                     </label>
                   )}
                   <div className="recurring-info">
                     <strong>
                       {expense.name}
-                      <em className={`recurring-mode${expense.amount_mode === 'variable' ? ' variable' : ''}`}>
-                        {expense.amount_mode === 'variable' ? 'Variable' : 'Fijo'}
-                      </em>
+                      {expense.amount_mode === 'variable' && <em className="recurring-mode variable">Variable</em>}
                     </strong>
                     {applicability === 'not_started' && startMonth
                       ? <span>Empieza: {formatStartMonth(startMonth)}</span>
-                      : applicability === 'unknown'
-                        ? <span>Inicio sin definir</span>
-                        : <span>Vence: {new Date(`${dueDate}T12:00:00`).toLocaleDateString('es-PE', { day: 'numeric', month: 'short' })}</span>}
+                      : <span>Vence: {new Date(`${dueDate}T12:00:00`).toLocaleDateString('es-PE', { day: 'numeric', month: 'short' })}</span>}
                     {paidCents !== null && paidCents !== plannedCents && <span>Previsto: {formatPen(plannedCents)}</span>}
                   </div>
                 </div>
                 <div className="recurring-amount">
                   <b>{formatPen(paidCents ?? plannedCents)}</b>
-                  <small>{payment ? 'Pagado' : 'Previsto'}</small>
                 </div>
                 <span className={`recurring-status ${statusClass}`}>{statusLabel}</span>
                 <details className="recurring-menu" onClick={(event) => event.stopPropagation()}>

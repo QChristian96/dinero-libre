@@ -25,6 +25,23 @@ h1, h2, p { margin-top: 0; } h1 { margin-bottom: 0; font-size: 28px; letter-spac
 .free-money-breakdown { display: grid; gap: 5px; margin: -8px 0 18px; color: #c8d9d0; font-size: 11px; }.free-money-breakdown span { display: flex; justify-content: space-between; gap: 12px; }.free-money-breakdown b { color: #fff; font-size: 12px; white-space: nowrap; }
 .section-block { margin-top: 35px; }.section-heading { margin-bottom: 15px; }.text-button { border: 0; background: none; color: #287058; padding: 5px 0; font-size: 12px; font-weight: 800; }.budget-card, .transactions { background: #fff; border: 1px solid #e4eae6; border-radius: 13px; }.budget-card { padding: 17px; }.budget-title { font-size: 13px; }.budget-title strong { color: #294d40; font-size: 13px; }.budget-title small { font-weight: 500; color: #8a9691; }.progress { height: 8px; border-radius: 8px; background: #e7eee9; margin: 16px 0 9px; overflow: hidden; }.progress span { display: block; height: 100%; width: 69%; border-radius: inherit; background: #3b9172; }.budget-foot { color: #77847e; font-size: 11px; }.budget-foot span:last-child { color: #287058; font-weight: 700; }
 .budget-over { color: #b85c47 !important; }.budget-actions { display: flex; gap: 14px; margin-top: 13px; }.text-button.danger { color: #a34c37; }.budget-form { display: grid; gap: 9px; margin-top: 14px; padding-top: 13px; border-top: 1px solid #e8eeea; }.budget-form label { color: #536159; font-size: 11px; font-weight: 800; }.budget-form input { width: 100%; margin-top: 6px; padding: 9px; border: 1px solid #d9e2dc; border-radius: 7px; outline: 0; font-size: 13px; }.budget-form div { display: flex; justify-content: flex-end; gap: 8px; }.budget-form button { border: 1px solid #dbe3de; border-radius: 6px; padding: 7px 10px; color: #536159; background: #fff; font-size: 11px; font-weight: 800; }.budget-form button[type="submit"] { color: #fff; border-color: #266c53; background: #266c53; }.budget-message { margin: 11px 0 0; color: #3c765b; font-size: 11px; }.planning-intro { margin: -5px 0 18px; color: #718078; font-size: 13px; }
+.budget-card { position: relative; }
+.budget-card.budget-at-limit .progress span { background: #d4a936; }
+.budget-card.budget-at-limit .budget-foot span:last-child { color: #806318; font-weight: 800; }
+.budget-card.budget-exceeded .progress span { background: #bd624b; }
+.budget-context-note { margin: 9px 42px 0 0; color: #8b5548; font-size: 9px; line-height: 1.4; }
+.budget-menu { position: absolute; z-index: 4; right: 10px; bottom: 9px; }
+.budget-menu[open] { z-index: 16; }
+.budget-menu summary { display: grid; place-items: center; width: 38px; height: 36px; border: 1px solid #dce5df; border-radius: 8px; color: #3c6655; background: #fff; cursor: pointer; font-size: 12px; font-weight: 900; letter-spacing: .08em; list-style: none; }
+.budget-menu summary::-webkit-details-marker { display: none; }
+.budget-menu summary:focus-visible { outline: 3px solid #4a987644; outline-offset: 2px; }
+.budget-menu > div { position: absolute; right: 0; bottom: calc(100% + 5px); display: grid; width: 150px; padding: 5px; border: 1px solid #dce5df; border-radius: 9px; background: #fff; box-shadow: 0 12px 28px #18382c2b; }
+.budget-menu > div button { min-height: 40px; border: 0; border-radius: 6px; padding: 8px 10px; color: #287058; background: transparent; font-size: 11px; font-weight: 800; text-align: left; }
+.budget-menu > div button:hover, .budget-menu > div button:focus-visible { background: #edf5f0; }
+.budget-menu > div button.danger { color: #a34c37; }
+.budget-menu > div button.danger:hover, .budget-menu > div button.danger:focus-visible { background: #fff0ec; }
+.budget-card .budget-foot { padding-right: 42px; }
+.budget-card > .budget-form, .budget-card > .budget-message { margin-right: 42px; }
 .recurring-panel { margin-top: 30px; }.recurring-list { display: grid; gap: 10px; }.recurring-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 12px; padding: 14px; border: 1px solid #e1e8e3; border-radius: 12px; background: #fff; }.recurring-card > div:first-child strong, .recurring-card > div:first-child span { display: block; }.recurring-card > div:first-child strong { font-size: 13px; }.recurring-card > div:first-child span { margin-top: 3px; color: #77847e; font-size: 11px; }.recurring-card > b { color: #294d40; font-size: 13px; }.recurring-status { width: fit-content; padding: 3px 7px; border-radius: 5px; font-size: 10px; font-weight: 800; text-transform: capitalize; }.recurring-status.pendiente { color: #826317; background: #fff4d9; }.recurring-status.vencido { color: #9b4934; background: #fff0ec; }.recurring-status.pagado { color: #286248; background: #eaf6ee; }.recurring-status.inactivo { color: #68766f; background: #edf1ee; }.recurring-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; }.payment-link { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; gap: 8px; padding-top: 7px; }.payment-link select { min-width: 0; border: 1px solid #d9e2dc; border-radius: 7px; padding: 8px; font-size: 12px; }.payment-link button { border: 1px solid #266c53; border-radius: 7px; padding: 8px 10px; color: #fff; background: #266c53; font-size: 11px; font-weight: 800; }.payment-link small { grid-column: 1 / -1; color: #78857e; font-size: 10px; }.recurring-form { display: grid; gap: 9px; margin: 0 0 13px; padding: 14px; border: 1px solid #dbe5de; border-radius: 11px; background: #f8fbf8; }.recurring-form > strong { font-size: 13px; }.recurring-form input { width: 100%; border: 1px solid #d9e2dc; border-radius: 7px; padding: 9px; outline: 0; font-size: 12px; }.recurring-form > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }.recurring-form footer { display: flex; justify-content: flex-end; gap: 8px; }.recurring-form button { border: 1px solid #dbe3de; border-radius: 6px; padding: 7px 10px; color: #536159; background: #fff; font-size: 11px; font-weight: 800; }.recurring-form button[type="submit"] { color: #fff; border-color: #266c53; background: #266c53; }
 .savings-panel { margin-top: 30px; }.savings-card { padding: 16px; border: 1px solid #dce8df; border-radius: 12px; background: #f7fbf8; }.savings-card > strong { display: block; color: #285c47; font-size: 23px; letter-spacing: -.04em; }.savings-card.empty > strong { font-size: 14px; letter-spacing: normal; }.savings-card p { margin: 6px 0 11px; color: #718078; font-size: 12px; line-height: 1.45; }.savings-card > div { display: flex; gap: 14px; }.savings-form { display: grid; gap: 8px; margin-top: 12px; padding: 14px; border: 1px solid #dbe5de; border-radius: 11px; background: #fff; }.savings-form label { color: #536159; font-size: 11px; font-weight: 800; }.savings-form input { width: 100%; margin-top: 6px; padding: 9px; border: 1px solid #d9e2dc; border-radius: 7px; outline: 0; font-size: 13px; }.savings-form small { color: #77847e; font-size: 10px; }.savings-form footer { display: flex; justify-content: flex-end; gap: 8px; }.savings-form button { border: 1px solid #dbe3de; border-radius: 6px; padding: 7px 10px; color: #536159; background: #fff; font-size: 11px; font-weight: 800; }.savings-form button[type="submit"] { color: #fff; border-color: #266c53; background: #266c53; }
 .transaction { padding: 13px 14px; gap: 11px; border-bottom: 1px solid #edf0ee; }.transaction:last-child { border-bottom: none; }.transaction-icon { display: grid; place-items: center; flex: 0 0 auto; width: 37px; height: 37px; border-radius: 10px; }.transaction-icon.expense { background: #fdf0e9; color: #bc6746; }.transaction-icon.income { background: #e3f3e9; color: #39805b; }.transaction-info { min-width: 0; flex: 1; }.transaction-info strong { display: block; font-size: 13px; }.transaction-info span { display: block; color: #78857e; font-size: 11px; margin-top: 2px; }.transaction > b { font-size: 13px; }.transaction > b.expense { color: #b85c47; }.transaction > b.income { color: #247553; }.new-movement { margin-top: 22px; border: 0; width: 100%; background: #215e49; color: white; border-radius: 10px; padding: 13px; display: flex; justify-content: center; align-items: center; gap: 7px; font-size: 13px; font-weight: 800; box-shadow: 0 7px 14px #215e4926; }
@@ -128,6 +145,13 @@ h1, h2, p { margin-top: 0; } h1 { margin-bottom: 0; font-size: 28px; letter-spac
 .recurring-amount { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; }
 .recurring-amount b { color: #294d40; font-size: 13px; overflow-wrap: anywhere; text-align: right; }
 .recurring-amount small { color: #7b8881; font-size: 9px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.recurring-guidance { display: grid; gap: 5px; margin: -2px 0 10px; }
+.recurring-guidance p { display: flex; align-items: flex-start; gap: 7px; margin: 0; color: #68776f; font-size: 10px; line-height: 1.4; }
+.recurring-guidance p > span { display: grid; place-items: center; flex: 0 0 auto; width: 17px; height: 17px; border-radius: 50%; color: #286248; background: #e4f1e9; font-size: 9px; font-weight: 900; }
+.recurring-list { gap: 8px; }
+.recurring-card { padding: 12px; }
+.recurring-info > strong { line-height: 1.3; overflow-wrap: anywhere; }
+.recurring-info > span { line-height: 1.35; }
 .review-payments { width: 100%; min-height: 44px; margin-top: 14px; border: 1px solid #266c53; border-radius: 10px; padding: 12px; color: #fff; background: #266c53; font-size: 13px; font-weight: 800; }
 .review-payments:disabled { cursor: not-allowed; opacity: .62; }
 .payment-review { margin-top: 16px; padding: 15px; border: 1px solid #dbe5de; border-radius: 12px; background: #f8fbf8; }
@@ -527,9 +551,9 @@ body.balance-dialog-open { overflow: hidden; }
 body.transaction-detail-open { overflow: hidden; }
 body.transaction-menu-open .floating-add { opacity: 0; pointer-events: none; }
 .compact-transaction { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; padding: 0; gap: 0; }
-.compact-transaction.has-menu { grid-template-columns: minmax(0, 1fr) 42px; }
+.compact-transaction.has-actions { grid-template-columns: minmax(0, 1fr) 42px; }
 .transaction-open { grid-column: 1 / -1; display: grid; grid-template-columns: 37px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 62px; border: 0; padding: 11px 12px; color: inherit; background: transparent; text-align: left; }
-.compact-transaction.has-menu .transaction-open { grid-column: 1; }
+.compact-transaction.has-actions .transaction-open { grid-column: 1; }
 .transaction-open:hover { background: #f9fbf9; }
 .transaction-open:focus-visible { position: relative; z-index: 1; border-radius: 8px; }
 .transaction-open .transaction-info { display: block; min-width: 0; }
@@ -547,6 +571,7 @@ body.transaction-menu-open .floating-add { opacity: 0; pointer-events: none; }
 .transaction-menu > div button:hover, .transaction-menu > div button:focus-visible { background: #edf5f0; }
 .transaction-menu > div button.danger { color: #a34c37; }
 .transaction-menu > div button.danger:hover, .transaction-menu > div button.danger:focus-visible { background: #fff0ec; }
+.transaction-action-slot { grid-column: 2; display: block; width: 42px; border-left: 1px solid #f0f3f1; }
 .transaction-detail-backdrop { position: fixed; z-index: 30; inset: 0; display: grid; place-items: center; padding: 20px; background: #19352b8c; }
 .transaction-detail { width: min(100%, 430px); max-height: min(90vh, 650px); overflow-y: auto; border-radius: 17px; background: #fbfcfa; box-shadow: 0 20px 50px #162d2440; }
 .transaction-detail header { display: flex; align-items: center; justify-content: space-between; padding: 17px 18px 12px; border-bottom: 1px solid #e3e9e5; }
@@ -564,7 +589,7 @@ body.transaction-menu-open .floating-add { opacity: 0; pointer-events: none; }
   .transaction-detail footer button { min-width: 100px; min-height: 42px; border: 1px solid #d8e1db; border-radius: 8px; color: #315f4c; background: #fff; font-size: 11px; font-weight: 800; }
 
 @media (max-width: 540px) {
-  .compact-transaction.has-menu { grid-template-columns: minmax(0, 1fr) 42px; }
+  .compact-transaction.has-actions { grid-template-columns: minmax(0, 1fr) 42px; }
   .transaction-open { grid-template-columns: 34px minmax(0, 1fr) minmax(82px, auto); gap: 8px; min-height: 60px; padding: 9px 8px 9px 10px; }
   .transaction-open .transaction-icon { width: 34px; height: 34px; }
   .transaction-open .transaction-value { max-width: 112px; }

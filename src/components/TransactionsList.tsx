@@ -78,7 +78,7 @@ function TransactionsList({ transactions, categories, currentUserId, editable = 
       const compatibleCategories = categories.filter((category) => category.transaction_type === editing.transaction_type)
       return <form className="transaction-edit" key={transaction.id} onSubmit={saveEdit}><select name="transaction_type" defaultValue={editing.transaction_type} onChange={(event) => setEditing((current) => current && { ...current, transaction_type: event.target.value as TransactionType, category_id: '' })} disabled={busyId === transaction.id}><option value="expense">Gasto</option><option value="income">Ingreso</option></select><input name="amount" type="number" min="0.01" step="0.01" defaultValue={editing.amount} required disabled={busyId === transaction.id} /><select name="category_id" value={editing.category_id} onChange={(event) => setEditing((current) => current && { ...current, category_id: event.target.value })} required disabled={busyId === transaction.id}><option value="" disabled>Categoria</option>{compatibleCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select><input name="occurred_on" type="date" defaultValue={editing.occurred_on} required disabled={busyId === transaction.id} /><input name="description" defaultValue={editing.description ?? ''} placeholder="Descripción" disabled={busyId === transaction.id} /><div><button type="button" onClick={() => setEditing(null)} disabled={busyId === transaction.id}>Cancelar</button><button type="submit" disabled={!editing.category_id || busyId === transaction.id}>{busyId === transaction.id ? 'Guardando…' : 'Guardar'}</button></div></form>
     }
-    return <article className={`transaction compact-transaction${editable && isOwner ? ' has-menu' : ''}`} key={transaction.id}>
+    return <article className={`transaction compact-transaction${editable ? ' has-actions' : ''}${editable && isOwner ? ' has-menu' : ''}`} key={transaction.id}>
       <button className="transaction-open" type="button" onClick={() => setViewing(transaction)} aria-label={`Ver detalle de ${transaction.description || transaction.categories?.name || 'movimiento'}`}>
         <span className={`transaction-icon ${transaction.transaction_type === 'income' ? 'income' : 'expense'}`}>{transaction.transaction_type === 'income' ? '↑' : '↓'}</span>
         <span className="transaction-info"><strong>{transaction.description || transaction.categories?.name || 'Movimiento'}</strong><span>{transaction.categories?.name ?? 'Sin categoría'} · {new Date(`${transaction.occurred_on}T12:00:00`).toLocaleDateString('es-PE', { day: 'numeric', month: 'short' })}</span></span>
@@ -91,6 +91,7 @@ function TransactionsList({ transactions, categories, currentUserId, editable = 
           <button type="button" className="danger" onClick={() => { setOpenMenuId(null); void remove(transaction.id) }} disabled={busyId === transaction.id}>{busyId === transaction.id ? 'Eliminando…' : 'Eliminar'}</button>
         </div>
       </details>}
+      {editable && !isOwner && <span className="transaction-action-slot" aria-hidden="true" />}
     </article>
   })}</div>
 

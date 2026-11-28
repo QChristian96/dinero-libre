@@ -44,7 +44,24 @@ function BudgetPanel({ budgetAmount, progress, isLoading, error, compact = false
   if (!budgetAmount || !progress) return <div className="budget-card pending-card"><strong>Presupuesto no configurado</strong><p>Configura un límite global para este mes.</p><button className="text-button" onClick={() => { setAmount(''); setEditing(true) }}>Configurar presupuesto</button>{editing && <BudgetForm amount={amount} isSaving={isSaving} onChange={setAmount} onCancel={() => setEditing(false)} onSubmit={submit} />}{message && <p className="budget-message">{message}</p>}</div>
 
   const width = progress.percentageBasisPoints >= 10000n ? 100 : Number(progress.percentageBasisPoints) / 100
-  return <div className={`budget-card ${compact ? 'budget-compact' : ''}`}><div className="budget-title"><span>Presupuesto del mes</span><strong>{formatPen(progress.expenseCents)} <small>de {formatPen(progress.budgetCents)}</small></strong></div><div className="progress"><span style={{ width: `${width}%` }} /></div><div className="budget-foot"><span>{formatPercent(progress.percentageBasisPoints)} usado</span><span className={progress.remainingCents < 0n ? 'budget-over' : ''}>{progress.remainingCents < 0n ? `Excedente: ${formatPen(progress.exceededCents)}` : `${formatPen(progress.remainingCents)} disponible`}</span></div><div className="budget-actions"><button className="text-button" onClick={() => { setAmount(String(budgetAmount)); setEditing(true) }}>Modificar</button><button className="text-button danger" onClick={remove} disabled={isSaving}>Eliminar</button></div>{editing && <BudgetForm amount={amount} isSaving={isSaving} onChange={setAmount} onCancel={() => setEditing(false)} onSubmit={submit} />}{message && <p className="budget-message">{message}</p>}</div>
+  const isExceeded = progress.remainingCents < 0n
+  const isAtLimit = progress.remainingCents === 0n
+  const stateClass = isExceeded ? ' budget-exceeded' : isAtLimit ? ' budget-at-limit' : ''
+  return <div className={`budget-card ${compact ? 'budget-compact' : ''}${stateClass}`}>
+    <div className="budget-title"><span>Presupuesto del mes</span><strong>{formatPen(progress.expenseCents)} <small>de {formatPen(progress.budgetCents)}</small></strong></div>
+    <div className="progress"><span style={{ width: `${width}%` }} /></div>
+    <div className="budget-foot"><span>{formatPercent(progress.percentageBasisPoints)} usado</span><span className={isExceeded ? 'budget-over' : ''}>{isExceeded ? `Superaste el límite por ${formatPen(progress.exceededCents)}` : isAtLimit ? 'Límite alcanzado' : `${formatPen(progress.remainingCents)} disponible`}</span></div>
+    {isExceeded && <p className="budget-context-note">El exceso indica que superaste tu presupuesto; no representa una deuda real.</p>}
+    <details className="budget-menu">
+      <summary aria-label="Más acciones del presupuesto"><span aria-hidden="true">•••</span></summary>
+      <div>
+        <button type="button" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setAmount(String(budgetAmount)); setEditing(true) }}>Modificar</button>
+        <button type="button" className="danger" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void remove() }} disabled={isSaving}>Eliminar</button>
+      </div>
+    </details>
+    {editing && <BudgetForm amount={amount} isSaving={isSaving} onChange={setAmount} onCancel={() => setEditing(false)} onSubmit={submit} />}
+    {message && <p className="budget-message">{message}</p>}
+  </div>
 }
 
 function BudgetForm({ amount, isSaving, onChange, onCancel, onSubmit }: { amount: string; isSaving: boolean; onChange: (value: string) => void; onCancel: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {

@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import type { useFreeMoney } from '../hooks/useFreeMoney'
 import type { BalanceReconciliation, ReconciliationReason, useAccumulatedBalance } from '../hooks/useAccumulatedBalance'
-import { formatPen } from '../lib/financialSummary'
+import { formatPen, type MonthlySummary } from '../lib/financialSummary'
 import { createSubmissionGuard, getMonthBounds, getReconciliationCutoff, getReconciliationState, parsePenInputToCents } from '../lib/reconciliation'
 
 type AccumulatedBalancePanelProps = {
   accumulated: ReturnType<typeof useAccumulatedBalance>
   freeMoney: ReturnType<typeof useFreeMoney>
+  summary: MonthlySummary
   month: string
   currentUserId: string
   onOpenMovement: () => void
+  onRetry: () => void
 }
 
 type FormReason = Exclude<ReconciliationReason, 'reversal'>
@@ -36,7 +38,7 @@ function signedPen(cents: bigint) {
   return cents > 0n ? `+ ${formatPen(cents)}` : formatPen(cents)
 }
 
-function AccumulatedBalancePanel({ accumulated, freeMoney, month, currentUserId, onOpenMovement }: AccumulatedBalancePanelProps) {
+function AccumulatedBalancePanel({ accumulated, freeMoney, summary, month, currentUserId, onOpenMovement, onRetry }: AccumulatedBalancePanelProps) {
   const [showReconciliation, setShowReconciliation] = useState(false)
   const [phase, setPhase] = useState<'input' | 'review'>('input')
   const [effectiveOn, setEffectiveOn] = useState('')
@@ -206,42 +208,57 @@ function AccumulatedBalancePanel({ accumulated, freeMoney, month, currentUserId,
     : null
 
   return <>
-    <section className="accumulated-card" aria-labelledby="accumulated-title">
-      <div className="accumulated-heading"><div><p className="eyebrow">SALDO REAL ACUMULADO</p><h2 id="accumulated-title">Al {formatDate(accumulated.cutoffDate)}</h2></div><button className="text-button reconcile-action" onClick={openReconciliation}>Conciliar saldo</button></div>
-      <strong>{formatPen(balance.accumulatedBalanceCents)}</strong>
-      <p>Incluye todos los ingresos, gastos y ajustes registrados hasta la fecha de corte.</p>
+    <section className="accumulated-card home-financial-card" aria-labelledby="accumulated-title">
+      <div className="accumulated-heading"><div><p className="eyebrow">DISPONIBLE ESTIMADO</p><h2 id="accumulated-title">Disponible para gastar</h2></div><button className="text-button reconcile-action" onClick={openReconciliation}>Conciliar</button></div>
+      <strong>{estimatedCents === null ? '—' : formatPen(estimatedCents)}</strong>
+      <p>{estimatedCents === null ? 'No pudimos completar la estimación del mes.' : 'Estimación basada en tu saldo y el plan de este mes.'}</p>
+      {freeMoney.status === 'error' && <button className="text-button financial-retry" onClick={onRetry}>Reintentar cálculo</button>}
 
-      {estimatedCents !== null && <div className="accumulated-available"><span>Dinero Libre estimado sobre este saldo</span><b>{formatPen(estimatedCents)}</b><small>Descuenta solo obligaciones pendientes y ahorro del mes seleccionado. Podrían existir obligaciones impagas anteriores no contempladas.</small></div>}
+      <div className="financial-key-values">
+        <span><small>Saldo acumulado</small><b>{formatPen(balance.accumulatedBalanceCents)}</b></span>
+        <span><small>Obligaciones pendientes</small><b>{freeMoney.result ? formatPen(freeMoney.result.pendingRecurringCents) : '—'}</b></span>
+      </div>
+      <p className="availability-note">No es un saldo bancario verificado y podría no incluir obligaciones atrasadas de meses anteriores.</p>
 
       <details className="balance-breakdown">
-        <summary>Ver desglose acumulado</summary>
-        <div>
+        <summary>Ver detalle del saldo</summary>
+        <div className="balance-detail-grid">
           <span>Apertura clasificada <b>{formatPen(balance.openingBalanceCents)}</b></span>
           <span>Ingresos ordinarios <b>+ {formatPen(balance.ordinaryIncomeCents)}</b></span>
           <span>Gastos reales <b>- {formatPen(balance.expenseCents)}</b></span>
           <span>Ajustes de conciliación <b>{signedPen(balance.reconciliationAdjustmentCents)}</b></span>
+          <span className="detail-total">Saldo acumulado <b>{formatPen(balance.accumulatedBalanceCents)}</b></span>
         </div>
-        <p>La clasificación de apertura aún no se considera completa. Los importes no clasificados permanecen dentro de ingresos ordinarios sin alterar el saldo total.</p>
+        <p>La apertura aún está pendiente de clasificación completa; esto no cambia el saldo total.</p>
+        <div className="monthly-result-detail">
+          <span>Resultado mensual estimado <b>{freeMoney.result ? formatPen(freeMoney.result.freeMoneyCents) : 'No disponible'}</b></span>
+          <small>Parte del balance del mes ({formatPen(summary.balanceCents)}) y resta obligaciones pendientes y ahorro. Un valor negativo aquí no significa por sí solo una deuda real.</small>
+        </div>
+
+        <details className="balance-history">
+          <summary>Historial de conciliaciones <span>{accumulated.reconciliations.length}</span></summary>
+          {accumulated.historyError ? <p className="transaction-state error">{accumulated.historyError} <button onClick={accumulated.refresh}>Reintentar</button></p> : accumulated.reconciliations.length === 0 ? <p className="transaction-state empty">Todavía no hay conciliaciones en este espacio.</p> : <div className="reconciliation-list">
+            {accumulated.reconciliations.map((item) => {
+              const state = getReconciliationState(item.id, item.reversalOf, reversedIds)
+              return <article className={`reconciliation-row ${state}`} key={item.id}>
+                <div><strong>{signedPen(item.adjustmentCents)}</strong><span>{REASON_LABELS[item.reason]} · {formatDate(item.effectiveOn)}</span></div>
+                <span className={`reconciliation-state ${state}`}>{state === 'active' ? 'Activa' : state === 'reversed' ? 'Revertida' : 'Reversión'}</span>
+                {item.note && <p>{item.note}</p>}
+                <small>{item.createdBy === currentUserId ? 'Registrada por ti' : 'Registrada por otro integrante'}</small>
+                {state === 'active' && <button className="text-button danger" disabled={reversingId !== null} onClick={() => void reverse(item)}>{reversingId === item.id ? 'Revirtiendo…' : 'Revertir'}</button>}
+              </article>
+            })}
+          </div>}
+        </details>
       </details>
     </section>
 
-    {notice && <p className="balance-notice" role="status">{notice}</p>}
+    <div className="monthly-quick-stats" aria-label="Resumen mensual">
+      <div><span>Ingresos del mes</span><b className="income">{formatPen(summary.incomeCents)}</b></div>
+      <div><span>Gastos del mes</span><b className="expense">{formatPen(summary.expenseCents)}</b></div>
+    </div>
 
-    <details className="balance-history">
-      <summary>Historial de conciliaciones <span>{accumulated.reconciliations.length}</span></summary>
-      {accumulated.historyError ? <p className="transaction-state error">{accumulated.historyError} <button onClick={accumulated.refresh}>Reintentar</button></p> : accumulated.reconciliations.length === 0 ? <p className="transaction-state empty">Todavía no hay conciliaciones en este espacio.</p> : <div className="reconciliation-list">
-        {accumulated.reconciliations.map((item) => {
-          const state = getReconciliationState(item.id, item.reversalOf, reversedIds)
-          return <article className={`reconciliation-row ${state}`} key={item.id}>
-            <div><strong>{signedPen(item.adjustmentCents)}</strong><span>{REASON_LABELS[item.reason]} · {formatDate(item.effectiveOn)}</span></div>
-            <span className={`reconciliation-state ${state}`}>{state === 'active' ? 'Activa' : state === 'reversed' ? 'Revertida' : 'Reversión'}</span>
-            {item.note && <p>{item.note}</p>}
-            <small>{item.createdBy === currentUserId ? 'Registrada por ti' : 'Registrada por otro integrante'}</small>
-            {state === 'active' && <button className="text-button danger" disabled={reversingId !== null} onClick={() => void reverse(item)}>{reversingId === item.id ? 'Revirtiendo…' : 'Revertir'}</button>}
-          </article>
-        })}
-      </div>}
-    </details>
+    {notice && <p className="balance-notice" role="status">{notice}</p>}
 
     {showReconciliation && <div className="balance-dialog-backdrop" role="presentation">
       <section className="balance-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="reconciliation-title" tabIndex={-1}>

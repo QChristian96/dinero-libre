@@ -792,3 +792,53 @@ body.recurring-review-open .floating-add { visibility: hidden; pointer-events: n
   .transaction-menu > div,
   .recurring-menu-popover { position: fixed; z-index: 40; top: auto; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); width: min(210px, calc(100vw - 24px)); }
 }
+
+/* Refinamiento final: foco, legibilidad y consistencia transversal. */
+.month-select { min-height: 42px; }
+.month-select:focus-within, .space-select:focus-within { border-color: #4a9876; box-shadow: 0 0 0 3px #4a987622; }
+.month-select input:focus-visible, .space-select select:focus-visible { outline: 0; }
+.amount-field input:focus-visible,
+.money-input input:focus-visible,
+.recurring-money-input input:focus-visible,
+.payment-amount-input input:focus-visible { outline: 0; }
+.recurring-money-input:focus-within { border-color: #4a9876; box-shadow: 0 0 0 3px #4a987622; }
+.category-select-secondary select { min-height: 42px; border-style: dashed; color: #286248; background: #f7faf8; font-weight: 800; }
+.category-select-secondary svg { color: #286248; }
+.savings-card.empty { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 12px; padding: 13px 14px; }
+.savings-card.empty > strong, .savings-card.empty > p { grid-column: 1; }
+.savings-card.empty > p { margin: 2px 0 0; }
+.savings-card.empty > .text-button { grid-column: 2; grid-row: 1 / 3; min-height: 40px; border: 1px solid #cfe0d5; border-radius: 8px; padding: 8px 10px; background: #fff; }
+.category-bar-foot em { color: #5f6672; }
+.member-avatar, .space-kind-icon { line-height: 1; text-align: center; }
+.transaction-value b,
+.transaction-detail-amount strong,
+.recurring-amount b,
+.payment-fixed-amount,
+.budget-title strong,
+.budget-foot,
+.financial-key-values b,
+.monthly-quick-stats b,
+.expense-stats-total > strong,
+.category-bar-heading strong { font-variant-numeric: tabular-nums; }
+.optional-description summary:focus-visible,
+.balance-history > summary:focus-visible,
+.balance-breakdown > summary:focus-visible { outline: 3px solid #4a987644; outline-offset: 2px; }
+
+@media (max-width: 540px) {
+  .nav-button { min-height: 46px; font-size: 10px; }
+  .movements-page .section-heading h1, .settings-header h1 { font-size: 24px; }
+  .planning-heading h1 { font-size: 23px; }
+  .planning-tabs button { font-size: 11px; }
+  .budget-context-note,
+  .recurring-guidance p,
+  .expense-stats-help,
+  .category-detail-summary,
+  .savings-form small,
+  .settings-disclosure > summary small,
+  .settings-sign-out small,
+  .members-privacy-note { font-size: 11px !important; }
+  .financial-key-values small,
+  .monthly-quick-stats span,
+  .category-bar-foot small,
+  .category-bar-foot em { font-size: 10px; }
+}

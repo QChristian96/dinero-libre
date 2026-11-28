@@ -44,7 +44,7 @@ function ExpenseCategoryStats({ transactions, spaceId, month, currentUserId, onU
       {analytics.categories.map((category) => <button type="button" key={category.categoryId} onClick={() => setSelectedCategoryId(category.categoryId)} aria-label={`Ver movimientos de ${category.categoryName}`}>
         <span className="category-bar-heading"><b>{category.categoryName}</b><strong>{formatPen(category.amountCents)}</strong></span>
         <span className="category-bar-track"><i style={{ width: `${Number(category.percentageBasisPoints) / 100}%` }} /></span>
-        <span className="category-bar-foot"><small>{category.movementCount} movimiento{category.movementCount === 1 ? '' : 's'}</small><em>{formatExpensePercentage(category.percentageBasisPoints)}</em></span>
+        <span className="category-bar-foot"><small>{category.movementCount} movimiento{category.movementCount === 1 ? '' : 's'}</small><em>{formatExpensePercentage(category.percentageBasisPoints)} del total</em></span>
       </button>)}
     </div>
   </section>

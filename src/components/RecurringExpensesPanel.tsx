@@ -5,6 +5,7 @@ import type { RecurringExpense, RecurringExpensePayment, RecurringPaymentPayload
 import type { Category, FinancialTransaction } from '../hooks/useTransactions'
 
 type AmountMode = 'fixed' | 'variable'
+type RecurringFilter = 'pending' | 'paid' | 'all'
 
 type PaymentDraft = {
   amount: string
@@ -31,6 +32,7 @@ type RecurringExpensesPanelProps = {
   isLoading: boolean
   error: string | null
   isRecordingPayments: boolean
+  isActiveView?: boolean
   onRetry: () => void
   onCreate: (input: ExpenseInput) => Promise<string | null>
   onUpdate: (id: string, input: ExpenseInput) => Promise<string | null>
@@ -89,6 +91,7 @@ function RecurringExpensesPanel({
   isLoading,
   error,
   isRecordingPayments,
+  isActiveView = true,
   onRetry,
   onCreate,
   onUpdate,
@@ -107,6 +110,7 @@ function RecurringExpensesPanel({
   const [message, setMessage] = useState<string | null>(null)
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [isWorking, setIsWorking] = useState(false)
+  const [filter, setFilter] = useState<RecurringFilter>('pending')
   const submitRef = useRef(false)
   const reviewRef = useRef<HTMLElement>(null)
 
@@ -125,15 +129,32 @@ function RecurringExpensesPanel({
     if (!draft) return total + toCents(expense.planned_amount)
     return total + toCents(draft.amount)
   }, 0n)
+  const expenseRows = expenses.map((expense) => {
+    const payment = paymentByExpense.get(expense.id) ?? null
+    const paidTransaction = payment ? transactions.find((transaction) => transaction.id === payment.transaction_id) ?? null : null
+    const paidCents = paidTransaction ? toCents(paidTransaction.amount) : null
+    const plannedCents = toCents(expense.planned_amount)
+    const dueDate = getRecurringDueDate(year, monthNumber, expense.due_day)
+    const status = getRecurringStatus(expense.is_active, Boolean(payment), dueDate)
+    return { expense, payment, paidCents, plannedCents, dueDate, status }
+  })
+  const visibleExpenseRows = expenseRows
+    .filter(({ expense, payment }) => filter === 'all' || (filter === 'paid' ? Boolean(payment) : expense.is_active && !payment))
+    .sort((left, right) => {
+      const rank = (row: typeof left) => row.expense.is_active && !row.payment
+        ? row.status === 'vencido' ? 0 : 1
+        : row.payment ? 2 : 3
+      return rank(left) - rank(right) || left.dueDate.localeCompare(right.dueDate) || left.expense.name.localeCompare(right.expense.name, 'es')
+    })
 
   useEffect(() => {
-    if (selectedExpenseIds.length === 0) return
+    if (selectedExpenseIds.length === 0 || !isActiveView) return
     document.body.classList.add('recurring-payment-active')
     return () => document.body.classList.remove('recurring-payment-active')
-  }, [selectedExpenseIds.length])
+  }, [isActiveView, selectedExpenseIds.length])
 
   useEffect(() => {
-    if (!isReviewing) return
+    if (!isReviewing || !isActiveView) return
     document.body.classList.add('recurring-review-open')
     reviewRef.current?.focus()
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -144,7 +165,7 @@ function RecurringExpensesPanel({
       document.body.classList.remove('recurring-review-open')
       window.removeEventListener('keydown', closeOnEscape)
     }
-  }, [isBusy, isReviewing])
+  }, [isActiveView, isBusy, isReviewing])
 
   const run = async (operation: () => Promise<string | null>) => {
     if (isBusy) return false
@@ -292,17 +313,19 @@ function RecurringExpensesPanel({
         />
       )}
 
+      {expenses.length > 0 && <div className="recurring-filters" role="group" aria-label="Filtrar obligaciones">
+        <button type="button" className={filter === 'pending' ? 'active' : ''} aria-pressed={filter === 'pending'} onClick={() => setFilter('pending')}>Pendientes</button>
+        <button type="button" className={filter === 'paid' ? 'active' : ''} aria-pressed={filter === 'paid'} onClick={() => setFilter('paid')}>Pagadas</button>
+        <button type="button" className={filter === 'all' ? 'active' : ''} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>Todas</button>
+      </div>}
+
       {expenses.length === 0 && !showCreate ? (
         <p className="transaction-state">No hay obligaciones registradas para este espacio.</p>
+      ) : visibleExpenseRows.length === 0 ? (
+        <p className="transaction-state empty">No hay obligaciones en este filtro.</p>
       ) : (
         <div className="recurring-list">
-          {expenses.map((expense) => {
-            const payment = paymentByExpense.get(expense.id) ?? null
-            const paidTransaction = payment ? transactions.find((transaction) => transaction.id === payment.transaction_id) ?? null : null
-            const paidCents = paidTransaction ? toCents(paidTransaction.amount) : null
-            const plannedCents = toCents(expense.planned_amount)
-            const dueDate = getRecurringDueDate(year, monthNumber, expense.due_day)
-            const status = getRecurringStatus(expense.is_active, Boolean(payment), dueDate)
+          {visibleExpenseRows.map(({ expense, payment, paidCents, plannedCents, dueDate, status }) => {
             const canPay = expense.is_active && !payment
             const isSelected = selectedExpenseIds.includes(expense.id)
 
@@ -336,12 +359,16 @@ function RecurringExpensesPanel({
                   <small>{payment ? 'Pagado' : 'Previsto'}</small>
                 </div>
                 <span className={`recurring-status ${status}`}>{status}</span>
-                <div className="recurring-actions">
-                  <button className="text-button" disabled={isBusy} onClick={() => { setShowCreate(false); setEditing(expense) }}>Editar</button>
+                <details className="recurring-menu" onClick={(event) => event.stopPropagation()}>
+                  <summary aria-label={`Más acciones para ${expense.name}`}><span aria-hidden="true">•••</span></summary>
+                  <div className="recurring-menu-popover">
+                  <button className="text-button" disabled={isBusy} onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setShowCreate(false); setEditing(expense) }}>Editar</button>
                   <button
                     className="text-button"
                     disabled={isBusy}
-                    onClick={() => void (async () => {
+                    onClick={(event) => {
+                      event.currentTarget.closest('details')?.removeAttribute('open')
+                      void (async () => {
                       const nextActive = !expense.is_active
                       const ok = await run(() => onUpdate(expense.id, {
                         name: expense.name,
@@ -359,22 +386,24 @@ function RecurringExpensesPanel({
                         })
                         if (linkingId === expense.id) setLinkingId(null)
                       }
-                    })()}
+                      })()
+                    }}
                   >
                     {expense.is_active ? 'Desactivar' : 'Reactivar'}
                   </button>
                   {payment ? (
-                    <button className="text-button danger" disabled={isBusy} onClick={() => void run(() => onUnlink(payment.id))}>Desvincular pago</button>
+                    <button className="text-button danger" disabled={isBusy} onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void run(() => onUnlink(payment.id)) }}>Desvincular pago</button>
                   ) : expense.is_active ? (
                     <button
                       className="text-button"
                       disabled={isBusy}
-                      onClick={() => { setLinkingId(expense.id); setSelectedTransactionId('') }}
+                      onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setLinkingId(expense.id); setSelectedTransactionId('') }}
                     >
                       Vincular gasto existente
                     </button>
                   ) : null}
-                </div>
+                  </div>
+                </details>
                 {expense.is_active && linkingId === expense.id && (
                   <div className="payment-link">
                     <select value={selectedTransactionId} onChange={(event) => setSelectedTransactionId(event.target.value)} disabled={isBusy}>
@@ -403,7 +432,7 @@ function RecurringExpensesPanel({
         </div>
       )}
 
-      {selectedExpenses.length > 0 && !isReviewing && (
+      {isActiveView && selectedExpenses.length > 0 && !isReviewing && (
         <div className="recurring-selection-bar" role="status" aria-live="polite">
           <div>
             <strong>{selectedExpenses.length} pago{selectedExpenses.length === 1 ? '' : 's'}</strong>
@@ -419,7 +448,7 @@ function RecurringExpensesPanel({
         </div>
       )}
 
-      {isReviewing && (
+      {isActiveView && isReviewing && (
         <div className="payment-review-backdrop" role="presentation">
           <section className="payment-review" ref={reviewRef} role="dialog" aria-modal="true" aria-labelledby="payment-review-title" tabIndex={-1}>
             <header className="payment-review-header">

@@ -17,6 +17,7 @@ import { useFreeMoney } from './hooks/useFreeMoney'
 import './App.css'
 
 type Section = 'inicio' | 'movimientos' | 'planificacion' | 'configuracion'
+type PlanningTab = 'presupuestos' | 'obligaciones' | 'ahorro'
 type IconName = 'home' | 'movement' | 'chart' | 'settings' | 'plus' | 'arrow-up' | 'arrow-down' | 'food' | 'transport' | 'home-small' | 'more' | 'close' | 'calendar' | 'chevron'
 
 function getLocalDateValue() {
@@ -214,9 +215,34 @@ function Home({ userFirstName, spaces, transactions, budget, summary, freeMoney,
 }
 
 function PlanningSection({ transactions, budget, recurringExpenses, monthlySavings, month, onMonthChange, onPaymentsRecorded }: { transactions: ReturnType<typeof useTransactions>; budget: ReturnType<typeof useBudget>; recurringExpenses: ReturnType<typeof useRecurringExpenses>; monthlySavings: ReturnType<typeof useMonthlySavings>; month: string; onMonthChange: (month: string) => void; onPaymentsRecorded: () => Promise<boolean> }) {
+  const [activeTab, setActiveTab] = useState<PlanningTab>('presupuestos')
   const summary = summarizeMonth(transactions.transactions, month)
   const budgetProgress = budget.budget ? calculateBudgetProgress(budget.budget.amount, summary.expenseCents) : null
-  return <section className="movements-page"><div className="section-heading"><div><p className="eyebrow">PLANIFICACIÓN</p><h1>Presupuesto mensual</h1></div><MonthSelector month={month} onChange={onMonthChange} /></div><p className="planning-intro">Configura un límite global para el espacio y período seleccionados.</p><BudgetPanel budgetAmount={budget.budget?.amount ?? null} progress={budgetProgress} isLoading={budget.isLoading || transactions.isLoading} error={budget.error} onRetry={budget.refresh} onSave={budget.saveBudget} onDelete={budget.deleteBudget} /><RecurringExpensesPanel key={month} expenses={recurringExpenses.expenses} payments={recurringExpenses.payments} transactions={transactions.transactions} categories={transactions.categories} month={month} isLoading={recurringExpenses.isLoading || transactions.isLoading} error={recurringExpenses.error} isRecordingPayments={recurringExpenses.isRecordingPayments} onRetry={recurringExpenses.refresh} onCreate={recurringExpenses.createExpense} onUpdate={recurringExpenses.updateExpense} onLink={recurringExpenses.linkPayment} onUnlink={recurringExpenses.unlinkPayment} onRecordPayments={recurringExpenses.recordPayments} onPaymentsRecorded={onPaymentsRecorded} /><MonthlySavingsPanel amount={monthlySavings.saving?.amount ?? null} isLoading={monthlySavings.isLoading} error={monthlySavings.error} onRetry={monthlySavings.refresh} onSave={monthlySavings.saveSaving} onDelete={monthlySavings.deleteSaving} /></section>
+  const tabs: Array<{ id: PlanningTab; label: string }> = [
+    { id: 'presupuestos', label: 'Presupuestos' },
+    { id: 'obligaciones', label: 'Obligaciones' },
+    { id: 'ahorro', label: 'Ahorro' },
+  ]
+
+  return <section className="movements-page planning-page">
+    <div className="section-heading planning-heading"><div><p className="eyebrow">PLANIFICACIÓN</p><h1>Planificación mensual</h1></div><MonthSelector month={month} onChange={onMonthChange} /></div>
+    <div className="planning-tabs" role="tablist" aria-label="Secciones de planificación">
+      {tabs.map((tab) => <button key={tab.id} id={`planning-tab-${tab.id}`} type="button" role="tab" aria-selected={activeTab === tab.id} aria-controls={`planning-panel-${tab.id}`} className={activeTab === tab.id ? 'active' : ''} onClick={() => setActiveTab(tab.id)}>{tab.label}</button>)}
+    </div>
+
+    <div id="planning-panel-presupuestos" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-presupuestos" hidden={activeTab !== 'presupuestos'}>
+      <div className="planning-panel-heading"><h2>Presupuesto global</h2><p>Límite mensual del espacio, comparado con tus gastos reales.</p></div>
+      <BudgetPanel compact budgetAmount={budget.budget?.amount ?? null} progress={budgetProgress} isLoading={budget.isLoading || transactions.isLoading} error={budget.error} onRetry={budget.refresh} onSave={budget.saveBudget} onDelete={budget.deleteBudget} />
+    </div>
+
+    <div id="planning-panel-obligaciones" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-obligaciones" hidden={activeTab !== 'obligaciones'}>
+      <RecurringExpensesPanel key={month} isActiveView={activeTab === 'obligaciones'} expenses={recurringExpenses.expenses} payments={recurringExpenses.payments} transactions={transactions.transactions} categories={transactions.categories} month={month} isLoading={recurringExpenses.isLoading || transactions.isLoading} error={recurringExpenses.error} isRecordingPayments={recurringExpenses.isRecordingPayments} onRetry={recurringExpenses.refresh} onCreate={recurringExpenses.createExpense} onUpdate={recurringExpenses.updateExpense} onLink={recurringExpenses.linkPayment} onUnlink={recurringExpenses.unlinkPayment} onRecordPayments={recurringExpenses.recordPayments} onPaymentsRecorded={onPaymentsRecorded} />
+    </div>
+
+    <div id="planning-panel-ahorro" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-ahorro" hidden={activeTab !== 'ahorro'}>
+      <MonthlySavingsPanel amount={monthlySavings.saving?.amount ?? null} isLoading={monthlySavings.isLoading} error={monthlySavings.error} onRetry={monthlySavings.refresh} onSave={monthlySavings.saveSaving} onDelete={monthlySavings.deleteSaving} />
+    </div>
+  </section>
 }
 
 function MonthSelector({ month, onChange }: { month: string; onChange: (month: string) => void }) {

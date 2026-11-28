@@ -267,3 +267,51 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .movements-actions { display: grid; width: 100%; grid-template-columns: minmax(110px, .8fr) minmax(120px, 1fr); }
   .movements-actions .new-movement.compact { width: 100%; }
 }
+
+/* Navegación interna de Planificación. */
+.planning-heading { margin-bottom: 14px; }
+.planning-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-bottom: 18px; padding: 4px; border: 1px solid #dce5df; border-radius: 12px; background: #edf2ee; }
+.planning-tabs button { min-width: 0; min-height: 42px; border: 0; border-radius: 8px; padding: 8px 6px; color: #68776f; background: transparent; font-size: 11px; font-weight: 800; overflow-wrap: anywhere; }
+.planning-tabs button.active { color: #215e49; background: #fff; box-shadow: 0 2px 7px #2543341c; }
+.planning-tab-panel[hidden] { display: none !important; }
+.planning-panel-heading { margin-bottom: 12px; }
+.planning-panel-heading h2 { font-size: 18px; }
+.planning-panel-heading p { margin: 5px 0 0; color: #718078; font-size: 12px; line-height: 1.45; }
+.planning-tab-panel .recurring-panel,
+.planning-tab-panel .savings-panel { margin-top: 0; }
+.planning-tab-panel .budget-card,
+.planning-tab-panel .savings-card { box-shadow: 0 5px 14px #2543340a; }
+.budget-card.budget-compact { padding: 15px; }
+.budget-card.budget-compact .progress { margin: 12px 0 8px; }
+
+/* Filtros y menú secundario de obligaciones. */
+.recurring-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-bottom: 11px; padding: 3px; border: 1px solid #dce5df; border-radius: 10px; background: #edf2ee; }
+.recurring-filters button { min-height: 38px; border: 0; border-radius: 7px; padding: 7px; color: #68776f; background: transparent; font-size: 11px; font-weight: 800; }
+.recurring-filters button.active { color: #215e49; background: #fff; box-shadow: 0 1px 4px #2543341a; }
+.recurring-card { position: relative; }
+.recurring-menu { position: relative; z-index: 2; grid-column: 2; justify-self: end; }
+.recurring-menu[open] { z-index: 12; }
+.recurring-menu summary { display: grid; place-items: center; width: 38px; height: 34px; border: 1px solid #dce5df; border-radius: 8px; color: #3c6655; background: #f9fbf9; cursor: pointer; font-size: 13px; font-weight: 900; letter-spacing: .08em; list-style: none; }
+.recurring-menu summary::-webkit-details-marker { display: none; }
+.recurring-menu summary:focus-visible { outline: 3px solid #4a987644; outline-offset: 2px; }
+.recurring-menu-popover { position: absolute; z-index: 20; top: calc(100% + 5px); right: 0; display: grid; width: min(220px, calc(100vw - 52px)); padding: 6px; border: 1px solid #dce5df; border-radius: 10px; background: #fff; box-shadow: 0 12px 28px #18382c2b; }
+.recurring-menu-popover .text-button { min-height: 40px; width: 100%; padding: 8px 10px; border-radius: 7px; text-align: left; }
+.recurring-menu-popover .text-button:hover,
+.recurring-menu-popover .text-button:focus-visible { background: #edf5f0; }
+.recurring-menu-popover .text-button.danger:hover,
+.recurring-menu-popover .text-button.danger:focus-visible { background: #fff0ec; }
+
+@media (max-width: 540px) {
+  .planning-heading { align-items: center; flex-wrap: nowrap; }
+  .planning-heading h1 { font-size: 23px; }
+  .planning-heading .month-select { flex: 0 0 112px; width: 112px; }
+  .planning-tabs { margin-inline: -3px; }
+  .planning-tabs button { font-size: 10px; }
+  .planning-panel-heading { margin-bottom: 10px; }
+  .recurring-panel > .section-heading { align-items: center; flex-wrap: nowrap; }
+  .recurring-panel > .section-heading .text-button { min-height: 40px; flex: 0 0 auto; }
+  .recurring-card { gap: 5px 10px; padding: 10px 11px; }
+  .recurring-info > span { margin-top: 2px; }
+  .recurring-status { align-self: center; }
+  .recurring-menu summary { width: 42px; height: 38px; }
+}

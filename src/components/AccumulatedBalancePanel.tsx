@@ -40,6 +40,7 @@ function signedPen(cents: bigint) {
 
 function AccumulatedBalancePanel({ accumulated, freeMoney, summary, month, currentUserId, onOpenMovement, onRetry }: AccumulatedBalancePanelProps) {
   const [showReconciliation, setShowReconciliation] = useState(false)
+  const [showDetails, setShowDetails] = useState(false)
   const [phase, setPhase] = useState<'input' | 'review'>('input')
   const [effectiveOn, setEffectiveOn] = useState('')
   const [previewBalance, setPreviewBalance] = useState<Awaited<ReturnType<typeof accumulated.getBalanceAt>>['balance']>(null)
@@ -57,6 +58,7 @@ function AccumulatedBalancePanel({ accumulated, freeMoney, summary, month, curre
   const reverseGuardRef = useRef(createSubmissionGuard())
   const reversalKeysRef = useRef(new Map<string, string>())
   const dialogRef = useRef<HTMLElement>(null)
+  const detailDialogRef = useRef<HTMLElement>(null)
   const today = localToday()
   const monthBounds = getMonthBounds(month)
   const maximumReconciliationDate = getReconciliationCutoff(month, today)
@@ -67,18 +69,21 @@ function AccumulatedBalancePanel({ accumulated, freeMoney, summary, month, curre
   const reversedIds = new Set(accumulated.reconciliations.flatMap((item) => item.reversalOf ? [item.reversalOf] : []))
 
   useEffect(() => {
-    if (!showReconciliation) return
+    if (!showReconciliation && !showDetails) return
     document.body.classList.add('balance-dialog-open')
-    dialogRef.current?.focus()
+    if (showReconciliation) dialogRef.current?.focus()
+    else detailDialogRef.current?.focus()
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isSubmitting) setShowReconciliation(false)
+      if (event.key !== 'Escape') return
+      if (showReconciliation && !isSubmitting) setShowReconciliation(false)
+      else if (showDetails) setShowDetails(false)
     }
     window.addEventListener('keydown', closeOnEscape)
     return () => {
       document.body.classList.remove('balance-dialog-open')
       window.removeEventListener('keydown', closeOnEscape)
     }
-  }, [isSubmitting, showReconciliation])
+  }, [isSubmitting, showDetails, showReconciliation])
 
   const loadPreview = async (date: string) => {
     const requestId = ++previewRequestRef.current
@@ -116,11 +121,11 @@ function AccumulatedBalancePanel({ accumulated, freeMoney, summary, month, curre
 
   const review = () => {
     if (!previewBalance || reportedCents === null) {
-      setFormError('Ingresa un saldo real válido, con hasta dos decimales.')
+      setFormError('Ingresa el dinero real comprobado, con hasta dos decimales.')
       return
     }
     if (previewDifference === 0n) {
-      setFormError('El saldo real ya coincide con el saldo calculado; no se necesita un ajuste.')
+      setFormError('El dinero real comprobado ya coincide con el saldo acumulado calculado; no se necesita un ajuste.')
       return
     }
     if (note.trim().length > 500) {
@@ -209,55 +214,17 @@ function AccumulatedBalancePanel({ accumulated, freeMoney, summary, month, curre
 
   return <>
     <section className="accumulated-card home-financial-card" aria-labelledby="accumulated-title">
-      <div className="accumulated-heading"><div><p className="eyebrow">DISPONIBLE ESTIMADO</p><h2 id="accumulated-title">Disponible para gastar</h2></div><button className="text-button reconcile-action" onClick={openReconciliation}>Conciliar</button></div>
+      <div className="accumulated-heading"><div><p className="eyebrow">RESUMEN FINANCIERO</p><h2 id="accumulated-title">Disponible estimado</h2></div><button className="text-button reconcile-action" onClick={openReconciliation}>Conciliar saldo</button></div>
       <strong>{estimatedCents === null ? '—' : formatPen(estimatedCents)}</strong>
-      <p>{estimatedCents === null ? 'No pudimos completar la estimación del mes.' : 'Estimación basada en tu saldo y el plan de este mes.'}</p>
+      {estimatedCents === null && <p>No pudimos completar la estimación del período.</p>}
       {freeMoney.status === 'error' && <button className="text-button financial-retry" onClick={onRetry}>Reintentar cálculo</button>}
 
       <div className="financial-key-values">
         <span><small>Saldo acumulado</small><b>{formatPen(balance.accumulatedBalanceCents)}</b></span>
-        <span><small>Obligaciones pendientes</small><b>{freeMoney.result ? formatPen(freeMoney.result.pendingRecurringCents) : '—'}</b></span>
+        <span><small>Obligaciones pendientes del mes</small><b>{freeMoney.result ? formatPen(freeMoney.result.pendingRecurringCents) : '—'}</b></span>
+        <span><small>Ahorro reservado</small><b>{freeMoney.result ? formatPen(freeMoney.result.savingsReservedCents) : '—'}</b></span>
       </div>
-      <p className="availability-note">No es un saldo bancario verificado y podría no incluir obligaciones atrasadas de meses anteriores.</p>
-      {freeMoney.result && freeMoney.result.unknownRecurringCount > 0 && (
-        <p className="availability-note unknown-start-note">
-          {freeMoney.result.unknownRecurringCount === 1
-            ? '1 obligación antigua no tiene mes de inicio; se mantiene la reserva precautoria anterior, sin inventar atrasos.'
-            : `${freeMoney.result.unknownRecurringCount} obligaciones antiguas no tienen mes de inicio; se mantiene la reserva precautoria anterior, sin inventar atrasos.`}
-        </p>
-      )}
-
-      <details className="balance-breakdown">
-        <summary>Ver detalle del saldo</summary>
-        <div className="balance-detail-grid">
-          <span>Apertura clasificada <b>{formatPen(balance.openingBalanceCents)}</b></span>
-          <span>Ingresos ordinarios <b>+ {formatPen(balance.ordinaryIncomeCents)}</b></span>
-          <span>Gastos reales <b>- {formatPen(balance.expenseCents)}</b></span>
-          <span>Ajustes de conciliación <b>{signedPen(balance.reconciliationAdjustmentCents)}</b></span>
-          <span className="detail-total">Saldo acumulado <b>{formatPen(balance.accumulatedBalanceCents)}</b></span>
-        </div>
-        <p>La apertura aún está pendiente de clasificación completa; esto no cambia el saldo total.</p>
-        <div className="monthly-result-detail">
-          <span>Resultado mensual estimado <b>{freeMoney.result ? formatPen(freeMoney.result.freeMoneyCents) : 'No disponible'}</b></span>
-          <small>Parte del balance del mes ({formatPen(summary.balanceCents)}) y resta obligaciones pendientes y ahorro. Un valor negativo aquí no significa por sí solo una deuda real.</small>
-        </div>
-
-        <details className="balance-history">
-          <summary>Historial de conciliaciones <span>{accumulated.reconciliations.length}</span></summary>
-          {accumulated.historyError ? <p className="transaction-state error">{accumulated.historyError} <button onClick={accumulated.refresh}>Reintentar</button></p> : accumulated.reconciliations.length === 0 ? <p className="transaction-state empty">Todavía no hay conciliaciones en este espacio.</p> : <div className="reconciliation-list">
-            {accumulated.reconciliations.map((item) => {
-              const state = getReconciliationState(item.id, item.reversalOf, reversedIds)
-              return <article className={`reconciliation-row ${state}`} key={item.id}>
-                <div><strong>{signedPen(item.adjustmentCents)}</strong><span>{REASON_LABELS[item.reason]} · {formatDate(item.effectiveOn)}</span></div>
-                <span className={`reconciliation-state ${state}`}>{state === 'active' ? 'Activa' : state === 'reversed' ? 'Revertida' : 'Reversión'}</span>
-                {item.note && <p>{item.note}</p>}
-                <small>{item.createdBy === currentUserId ? 'Registrada por ti' : 'Registrada por otro integrante'}</small>
-                {state === 'active' && <button className="text-button danger" disabled={reversingId !== null} onClick={() => void reverse(item)}>{reversingId === item.id ? 'Revirtiendo…' : 'Revertir'}</button>}
-              </article>
-            })}
-          </div>}
-        </details>
-      </details>
+      <button className="availability-help" type="button" onClick={() => setShowDetails(true)}><i aria-hidden="true">i</i><span>Estimación, no saldo bancario.</span><b>Ver detalle</b></button>
     </section>
 
     <div className="monthly-quick-stats" aria-label="Resumen mensual">
@@ -265,7 +232,62 @@ function AccumulatedBalancePanel({ accumulated, freeMoney, summary, month, curre
       <div><span>Gastos del mes</span><b className="expense">{formatPen(summary.expenseCents)}</b></div>
     </div>
 
-    {notice && <p className="balance-notice" role="status">{notice}</p>}
+    {notice && !showDetails && <p className="balance-notice" role="status">{notice}</p>}
+
+    {showDetails && <div className="balance-dialog-backdrop" role="presentation">
+      <section className="balance-dialog balance-detail-dialog" ref={detailDialogRef} role="dialog" aria-modal="true" aria-labelledby="balance-detail-title" tabIndex={-1}>
+        <header><div><p className="eyebrow">DETALLE FINANCIERO</p><h2 id="balance-detail-title">Cómo se calcula tu disponible</h2></div><button className="close-button" type="button" onClick={() => setShowDetails(false)} aria-label="Cerrar detalle financiero">×</button></header>
+        <div className="balance-dialog-body balance-detail-body">
+          <section className="balance-detail-section" aria-labelledby="availability-detail-title">
+            <h3 id="availability-detail-title">Disponible estimado</h3>
+            <strong className="balance-detail-primary">{estimatedCents === null ? 'No disponible' : formatPen(estimatedCents)}</strong>
+            <p>Es el saldo acumulado menos las obligaciones pendientes y el ahorro reservado del período seleccionado. Es una estimación, no un saldo bancario comprobado, y podrían existir obligaciones atrasadas todavía no identificadas.</p>
+            {freeMoney.result && freeMoney.result.unknownRecurringCount > 0 && <p className="legacy-reservation-note">
+              {freeMoney.result.unknownRecurringCount === 1
+                ? 'Hay 1 obligación antigua sin mes de inicio. Su reserva se mantiene como antes; no necesitas asignarle una fecha histórica desconocida.'
+                : `Hay ${freeMoney.result.unknownRecurringCount} obligaciones antiguas sin mes de inicio. Sus reservas se mantienen como antes; no necesitas asignarles fechas históricas desconocidas.`}
+            </p>}
+          </section>
+
+          <section className="balance-detail-section" aria-labelledby="accumulated-detail-title">
+            <h3 id="accumulated-detail-title">Saldo acumulado</h3>
+            <p>Entradas reales menos salidas reales más ajustes, hasta la fecha de corte.</p>
+            <div className="balance-detail-grid">
+              {balance.openingBalanceCents !== 0n && <span>Saldo inicial clasificado <b>{formatPen(balance.openingBalanceCents)}</b></span>}
+              <span>Ingresos ordinarios <b>+ {formatPen(balance.ordinaryIncomeCents)}</b></span>
+              <span>Gastos reales <b>- {formatPen(balance.expenseCents)}</b></span>
+              <span>Ajustes de conciliación <b>{signedPen(balance.reconciliationAdjustmentCents)}</b></span>
+              <span className="detail-total">Saldo acumulado <b>{formatPen(balance.accumulatedBalanceCents)}</b></span>
+            </div>
+            {balance.openingBalanceCents !== 0n && <small>El saldo inicial todavía puede estar pendiente de clasificación completa; esto no cambia el saldo acumulado total.</small>}
+          </section>
+
+          <section className="balance-detail-section" aria-labelledby="month-result-title">
+            <h3 id="month-result-title">Resultado del mes</h3>
+            <strong className="month-result-value">{freeMoney.result ? formatPen(freeMoney.result.freeMoneyCents) : 'No disponible'}</strong>
+            <p>Ingresos del mes menos gastos del mes, obligaciones pendientes y ahorro reservado del período. No equivale al saldo acumulado; un resultado negativo no significa por sí solo una deuda real.</p>
+          </section>
+
+          <details className="balance-history">
+            <summary>Historial de conciliaciones <span>{accumulated.reconciliations.length}</span></summary>
+            {accumulated.historyError ? <p className="transaction-state error">{accumulated.historyError} <button onClick={accumulated.refresh}>Reintentar</button></p> : accumulated.reconciliations.length === 0 ? <p className="transaction-state empty">Todavía no hay conciliaciones en este espacio.</p> : <div className="reconciliation-list">
+              {accumulated.reconciliations.map((item) => {
+                const state = getReconciliationState(item.id, item.reversalOf, reversedIds)
+                return <article className={`reconciliation-row ${state}`} key={item.id}>
+                  <div><strong>{signedPen(item.adjustmentCents)}</strong><span>{REASON_LABELS[item.reason]} · {formatDate(item.effectiveOn)}</span></div>
+                  <span className={`reconciliation-state ${state}`}>{state === 'active' ? 'Activa' : state === 'reversed' ? 'Revertida' : 'Reversión'}</span>
+                  {item.note && <p>{item.note}</p>}
+                  <small>{item.createdBy === currentUserId ? 'Registrada por ti' : 'Registrada por otro integrante'}</small>
+                  {state === 'active' && <button className="text-button danger" disabled={reversingId !== null} onClick={() => void reverse(item)}>{reversingId === item.id ? 'Revirtiendo…' : 'Revertir'}</button>}
+                </article>
+              })}
+            </div>}
+          </details>
+          {notice && <p className="balance-notice" role="status">{notice}</p>}
+        </div>
+        <footer><button type="button" onClick={() => setShowDetails(false)}>Cerrar</button></footer>
+      </section>
+    </div>}
 
     {showReconciliation && <div className="balance-dialog-backdrop" role="presentation">
       <section className="balance-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="reconciliation-title" tabIndex={-1}>
@@ -273,8 +295,8 @@ function AccumulatedBalancePanel({ accumulated, freeMoney, summary, month, curre
         <div className="balance-dialog-body">
           {phase === 'input' ? <>
             <label>Fecha de corte<input type="date" value={effectiveOn} min={monthBounds.start} max={maximumReconciliationDate ?? today} onChange={(event) => { setEffectiveOn(event.target.value); void loadPreview(event.target.value) }} /></label>
-            <div className="reconciliation-calculated"><span>Saldo calculado</span><strong>{previewLoading ? 'Calculando…' : previewBalance ? formatPen(previewBalance.accumulatedBalanceCents) : 'No disponible'}</strong></div>
-            <label>Saldo real informado<span className="money-input"><i>S/</i><input value={reportedAmount} onChange={(event) => { setReportedAmount(event.target.value); setFormError(null) }} inputMode="decimal" placeholder="0.00" autoFocus /></span></label>
+            <div className="reconciliation-calculated"><span>Saldo acumulado calculado</span><strong>{previewLoading ? 'Calculando…' : previewBalance ? formatPen(previewBalance.accumulatedBalanceCents) : 'No disponible'}</strong></div>
+            <label>Dinero real comprobado<span className="money-input"><i>S/</i><input value={reportedAmount} onChange={(event) => { setReportedAmount(event.target.value); setFormError(null) }} inputMode="decimal" placeholder="0.00" autoFocus /></span></label>
             <div className={`reconciliation-difference${previewDifference === 0n ? ' zero' : ''}`}><span>Diferencia prevista</span><strong>{previewDifference === null ? '—' : signedPen(previewDifference)}</strong></div>
             <label>Motivo<select value={reason} onChange={(event) => setReason(event.target.value as FormReason)}>{(Object.keys(REASON_LABELS) as ReconciliationReason[]).filter((value) => value !== 'reversal').map((value) => <option value={value} key={value}>{REASON_LABELS[value]}</option>)}</select></label>
             <label>Observación opcional<textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} rows={3} placeholder="Explica brevemente cómo verificaste el saldo" /></label>
@@ -282,8 +304,8 @@ function AccumulatedBalancePanel({ accumulated, freeMoney, summary, month, curre
           </> : <div className="reconciliation-review">
             <p>Confirma los datos antes de crear un ajuste trazable.</p>
             <span>Fecha <b>{formatDate(effectiveOn)}</b></span>
-            <span>Saldo calculado <b>{previewBalance ? formatPen(previewBalance.accumulatedBalanceCents) : '—'}</b></span>
-            <span>Saldo real <b>{reportedCents === null ? '—' : formatPen(reportedCents)}</b></span>
+            <span>Saldo acumulado calculado <b>{previewBalance ? formatPen(previewBalance.accumulatedBalanceCents) : '—'}</b></span>
+            <span>Dinero real comprobado <b>{reportedCents === null ? '—' : formatPen(reportedCents)}</b></span>
             <span>Diferencia prevista <b>{previewDifference === null ? '—' : signedPen(previewDifference)}</b></span>
             <span>Motivo <b>{REASON_LABELS[reason]}</b></span>
             {note.trim() && <span>Observación <b>{note.trim()}</b></span>}

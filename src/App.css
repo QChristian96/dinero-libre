@@ -380,6 +380,21 @@ body.balance-dialog-open { overflow: hidden; }
 .balance-dialog footer button { min-height: 42px; border: 1px solid #d8e1db; border-radius: 8px; padding: 9px 13px; color: #536159; background: #fff; font-size: 11px; font-weight: 800; }
 .balance-dialog footer button.primary { color: #fff; border-color: #266c53; background: #266c53; }
 .balance-dialog footer button:disabled { cursor: not-allowed; opacity: .6; }
+.balance-detail-dialog { width: min(100%, 590px); }
+.balance-detail-body { display: grid; gap: 0; padding-block: 0; }
+.balance-detail-section { padding: 15px 0; border-bottom: 1px solid #e5ebe7; }
+.balance-detail-section h3 { margin: 0 0 7px; color: #304d41; font-size: 13px; }
+.balance-detail-section > p { margin: 6px 0 0; color: #68776f; font-size: 11px; line-height: 1.5; }
+.balance-detail-primary, .month-result-value { display: block; color: #215e49; font-size: 25px; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.month-result-value { font-size: 20px; }
+.balance-detail-grid { display: grid; gap: 8px; margin-top: 11px; }
+.balance-detail-grid span { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; color: #65746c; font-size: 11px; }
+.balance-detail-grid b { flex: 0 0 auto; max-width: 52%; color: #304d41; overflow-wrap: anywhere; text-align: right; }
+.balance-detail-grid .detail-total { margin-top: 2px; padding-top: 9px; border-top: 1px solid #e2e9e4; color: #304d41; font-weight: 800; }
+.balance-detail-section > small { display: block; margin-top: 10px; color: #78651f; font-size: 9px; line-height: 1.45; }
+.balance-detail-section .legacy-reservation-note { padding: 9px 10px; border-radius: 8px; color: #665574; background: #f3eef8; font-size: 10px; }
+.balance-detail-dialog .balance-history { margin: 15px 0; }
+.balance-detail-dialog .balance-notice { margin-bottom: 15px; }
 
 @media (max-width: 540px) {
   .accumulated-card { margin-top: 18px; padding: 15px; }
@@ -395,6 +410,8 @@ body.balance-dialog-open { overflow: hidden; }
   .balance-dialog input, .balance-dialog select, .balance-dialog textarea { font-size: 16px; }
   .balance-dialog footer { padding: 9px 14px calc(9px + env(safe-area-inset-bottom)); }
   .balance-dialog footer button { flex: 1; }
+  .balance-detail-section { padding-block: 13px; }
+  .balance-detail-primary { font-size: 23px; }
 }
 
 /* Inicio compacto: una sola jerarquía financiera. */
@@ -405,11 +422,15 @@ body.balance-dialog-open { overflow: hidden; }
 .home-financial-card > strong { margin-top: 9px; color: #fff; font-size: 35px; }
 .home-financial-card > p { margin: 3px 0 13px; color: #c8d9d0; }
 .financial-retry { color: #fff; margin-bottom: 10px; }
-.financial-key-values { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.financial-key-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .financial-key-values > span { min-width: 0; padding: 10px; border-radius: 9px; background: #ffffff12; }
 .financial-key-values small, .financial-key-values b { display: block; }
 .financial-key-values small { color: #c4d7cd; font-size: 9px; }
 .financial-key-values b { margin-top: 3px; color: #fff; font-size: 12px; overflow-wrap: anywhere; }
+.availability-help { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; min-height: 42px; margin-top: 10px; border: 1px solid #ffffff2b; border-radius: 9px; padding: 7px 9px; color: #d4e2db; background: #ffffff0b; text-align: left; }
+.availability-help i { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid #ffffff4a; border-radius: 50%; font-size: 11px; font-style: normal; font-weight: 900; }
+.availability-help span { min-width: 0; font-size: 10px; }
+.availability-help b { color: #fff; font-size: 10px; white-space: nowrap; }
 .home-financial-card > p.availability-note { margin: 10px 0 0; color: #bcd0c5; font-size: 9px; line-height: 1.4; }
 .home-financial-card .balance-breakdown { border-color: #ffffff2b; }
 .home-financial-card .balance-breakdown > summary { color: #fff; min-height: 38px; display: flex; align-items: center; }
@@ -449,7 +470,9 @@ body.balance-dialog-open { overflow: hidden; }
 @media (max-width: 540px) {
   .home-financial-card { margin-top: 17px; padding: 15px; }
   .home-financial-card > strong { font-size: clamp(29px, 9.5vw, 36px); }
-  .financial-key-values { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .financial-key-values { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .financial-key-values > span { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; }
+  .financial-key-values b { margin-top: 0; max-width: 48%; text-align: right; }
   .monthly-quick-stats > div { padding: 11px; }
   .home-planning { margin-top: 20px; }
   .home-planning-grid { grid-template-columns: 1fr; }

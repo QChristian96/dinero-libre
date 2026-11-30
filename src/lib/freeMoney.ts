@@ -1,10 +1,13 @@
 import type { MonthlySummary } from './financialSummary'
 import { toCents } from './financialSummary.ts'
+import { getEffectiveRecurringAmount } from './recurringMonthlyAmounts.ts'
 import { getRecurringApplicability } from './recurringValidity.ts'
 
 export type RecurringReservation = {
   id: string
   planned_amount: string | number
+  monthly_planned_amount?: string | number | null
+  amount_mode?: 'fixed' | 'variable'
   is_active: boolean
   starts_on?: string | null
 }
@@ -45,7 +48,7 @@ export function calculateFreeMoney(
         unknownRecurringCount += 1
       }
     }
-    return total + toCents(expense.planned_amount)
+    return total + toCents(getEffectiveRecurringAmount(expense))
   }, 0n)
   const savingsReservedCents = savingsAmount === null ? 0n : toCents(savingsAmount)
   return {

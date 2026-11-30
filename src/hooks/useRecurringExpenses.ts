@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { findRecurringMonthlyAmount, type RecurringMonthlyAmount } from '../lib/recurringMonthlyAmounts'
 
 export const RECURRING_VALIDITY_ENABLED = import.meta.env.VITE_RECURRING_VALIDITY_ENABLED === 'true'
+export const RECURRING_MONTHLY_AMOUNTS_ENABLED = import.meta.env.VITE_RECURRING_MONTHLY_AMOUNTS_ENABLED === 'true'
 
-export type RecurringExpense = { id: string; space_id: string; name: string; planned_amount: string | number; due_day: number; is_active: boolean; amount_mode: 'fixed' | 'variable'; starts_on: string | null; created_by: string; created_at: string; updated_at: string }
+export type RecurringExpense = { id: string; space_id: string; name: string; planned_amount: string | number; monthly_planned_amount: string | number | null; monthly_amount_updated_at: string | null; due_day: number; is_active: boolean; amount_mode: 'fixed' | 'variable'; starts_on: string | null; created_by: string; created_at: string; updated_at: string }
 export type RecurringExpensePayment = { id: string; recurring_expense_id: string; year: number; month: number; transaction_id: string; linked_by: string; linked_at: string }
 export type RecurringPaymentPayload = { recurring_expense_id: string; amount_cents: string; category_id: string; occurred_on: string; idempotency_key: string; description?: string }
 export type RecurringExpenseInput = { name: string; planned_amount: number; due_day: number; is_active: boolean; amount_mode: 'fixed' | 'variable'; starts_on: string | null }
-type RecurringState = { spaceId: string | null; expenses: RecurringExpense[]; payments: RecurringExpensePayment[]; isLoading: boolean; error: string | null }
+type RecurringState = { spaceId: string | null; expenses: RecurringExpense[]; payments: RecurringExpensePayment[]; monthlyAmounts: RecurringMonthlyAmount[]; isLoading: boolean; error: string | null }
 
 function getPeriod(value: string) { const [year, month] = value.split('-').map(Number); return { year, month } }
 
@@ -22,7 +24,7 @@ function toLegacyInput(input: RecurringExpenseInput) {
 }
 
 export function useRecurringExpenses(spaceId: string | null, monthValue: string) {
-  const [state, setState] = useState<RecurringState>({ spaceId: null, expenses: [], payments: [], isLoading: true, error: null })
+  const [state, setState] = useState<RecurringState>({ spaceId: null, expenses: [], payments: [], monthlyAmounts: [], isLoading: true, error: null })
   const [isRecordingPayments, setIsRecordingPayments] = useState(false)
   const requestRef = useRef(0)
   const { year, month } = getPeriod(monthValue)
@@ -30,10 +32,10 @@ export function useRecurringExpenses(spaceId: string | null, monthValue: string)
   const reload = useCallback(async () => {
     const requestId = ++requestRef.current
     const isCurrent = () => requestId === requestRef.current
-    if (!spaceId) { if (isCurrent()) setState({ spaceId: null, expenses: [], payments: [], isLoading: false, error: null }); return false }
-    if (!supabase) { if (isCurrent()) setState({ spaceId, expenses: [], payments: [], isLoading: false, error: 'No se pudo conectar con Supabase.' }); return false }
+    if (!spaceId) { if (isCurrent()) setState({ spaceId: null, expenses: [], payments: [], monthlyAmounts: [], isLoading: false, error: null }); return false }
+    if (!supabase) { if (isCurrent()) setState({ spaceId, expenses: [], payments: [], monthlyAmounts: [], isLoading: false, error: 'No se pudo conectar con Supabase.' }); return false }
 
-    setState((current) => ({ ...current, spaceId, expenses: [], payments: [], isLoading: true, error: null }))
+    setState((current) => ({ ...current, spaceId, expenses: [], payments: [], monthlyAmounts: [], isLoading: true, error: null }))
     const expenseQuery = RECURRING_VALIDITY_ENABLED
       ? supabase.from('recurring_expenses').select('id, space_id, name, planned_amount, due_day, is_active, amount_mode, starts_on, created_by, created_at, updated_at')
       : supabase.from('recurring_expenses').select('id, space_id, name, planned_amount, due_day, is_active, amount_mode, created_by, created_at, updated_at')
@@ -41,26 +43,43 @@ export function useRecurringExpenses(spaceId: string | null, monthValue: string)
     if (!isCurrent()) return false
     if (expenseError) {
       const migrationMissing = /amount_mode|starts_on/i.test(expenseError.message)
-      setState({ spaceId, expenses: [], payments: [], isLoading: false, error: migrationMissing ? 'La actualización de obligaciones aún no está aplicada en la base de datos.' : 'No pudimos cargar las obligaciones mensuales.' })
+      setState({ spaceId, expenses: [], payments: [], monthlyAmounts: [], isLoading: false, error: migrationMissing ? 'La actualización de obligaciones aún no está aplicada en la base de datos.' : 'No pudimos cargar las obligaciones mensuales.' })
       return false
     }
 
-    const expenses = (expenseData ?? []).map((expense) => {
+    const baseExpenses = (expenseData ?? []).map((expense) => {
       const record = expense as unknown as Record<string, unknown>
       return {
         ...record,
         starts_on: RECURRING_VALIDITY_ENABLED && typeof record.starts_on === 'string' ? record.starts_on : null,
+        monthly_planned_amount: null,
+        monthly_amount_updated_at: null,
       } as RecurringExpense
     })
-    const ids = expenses.map((expense) => expense.id)
-    const { data: paymentData, error: paymentError } = ids.length
-      ? await supabase.from('recurring_expense_payments').select('id, recurring_expense_id, year, month, transaction_id, linked_by, linked_at').in('recurring_expense_id', ids).eq('year', year).eq('month', month)
-      : { data: [], error: null }
+    const ids = baseExpenses.map((expense) => expense.id)
+    const [paymentResult, monthlyAmountResult] = ids.length
+      ? await Promise.all([
+          supabase.from('recurring_expense_payments').select('id, recurring_expense_id, year, month, transaction_id, linked_by, linked_at').in('recurring_expense_id', ids).eq('year', year).eq('month', month),
+          RECURRING_MONTHLY_AMOUNTS_ENABLED
+            ? supabase.from('recurring_expense_monthly_amounts').select('recurring_expense_id, year, month, planned_amount, created_by, updated_by, created_at, updated_at').in('recurring_expense_id', ids).eq('year', year).eq('month', month)
+            : Promise.resolve({ data: [], error: null }),
+        ])
+      : [{ data: [], error: null }, { data: [], error: null }]
     if (!isCurrent()) return false
-    if (paymentError) { setState({ spaceId, expenses: [], payments: [], isLoading: false, error: 'No pudimos cargar los pagos vinculados.' }); return false }
-    setState({ spaceId, expenses, payments: (paymentData ?? []) as RecurringExpensePayment[], isLoading: false, error: null })
+    if (paymentResult.error) { setState({ spaceId, expenses: [], payments: [], monthlyAmounts: [], isLoading: false, error: 'No pudimos cargar los pagos vinculados.' }); return false }
+    if (monthlyAmountResult.error) { setState({ spaceId, expenses: [], payments: [], monthlyAmounts: [], isLoading: false, error: 'La actualización de importes mensuales aún no está aplicada en la base de datos.' }); return false }
+    const monthlyAmounts = (monthlyAmountResult.data ?? []) as RecurringMonthlyAmount[]
+    const expenses = baseExpenses.map((expense) => {
+      const monthlyAmount = findRecurringMonthlyAmount(monthlyAmounts, expense.id, monthValue)
+      return {
+        ...expense,
+        monthly_planned_amount: monthlyAmount?.planned_amount ?? null,
+        monthly_amount_updated_at: monthlyAmount?.updated_at ?? null,
+      }
+    })
+    setState({ spaceId, expenses, payments: (paymentResult.data ?? []) as RecurringExpensePayment[], monthlyAmounts, isLoading: false, error: null })
     return true
-  }, [month, spaceId, year])
+  }, [month, monthValue, spaceId, year])
 
   useEffect(() => {
     const load = () => { void reload() }
@@ -82,6 +101,8 @@ export function useRecurringExpenses(spaceId: string | null, monthValue: string)
     if (error) {
       if (/cannot be cleared/i.test(error.message)) return 'El mes de inicio ya definido no puede quedar vacío.'
       if (/existing payment/i.test(error.message)) return 'El mes de inicio no puede ser posterior a un pago ya vinculado.'
+      if (/remove monthly planned amounts/i.test(error.message)) return 'Usa el importe referencial en los meses configurados antes de cambiar esta obligación a fija.'
+      if (/existing monthly planned amount/i.test(error.message)) return 'El mes de inicio no puede ser posterior a un importe mensual ya configurado.'
       return 'No pudimos actualizar la obligación. Es posible que ya no tengas permiso.'
     }
     if (!data?.length) return 'No pudimos actualizar la obligación. Es posible que ya no tengas permiso.'
@@ -104,6 +125,45 @@ export function useRecurringExpenses(spaceId: string | null, monthValue: string)
     if (error || !data?.length) return 'No pudimos desvincular el pago. Es posible que ya no tengas permiso.'
     refresh(); return null
   }, [refresh])
+  const saveMonthlyAmount = useCallback(async (recurringExpenseId: string, amount: number | null) => {
+    if (!RECURRING_MONTHLY_AMOUNTS_ENABLED) return 'Los importes mensuales aún no están habilitados.'
+    if (!supabase || !spaceId) return 'No pudimos guardar el importe de este mes.'
+    const expense = state.spaceId === spaceId ? state.expenses.find((item) => item.id === recurringExpenseId) : null
+    if (!expense || expense.amount_mode !== 'variable') return 'Solo las obligaciones variables admiten un importe específico por mes.'
+    const current = findRecurringMonthlyAmount(state.monthlyAmounts, recurringExpenseId, monthValue)
+    let result: { data: Array<{ recurring_expense_id: string }> | null; error: { code?: string; message: string } | null }
+    if (amount === null) {
+      if (!current) return null
+      result = await supabase.from('recurring_expense_monthly_amounts')
+        .delete()
+        .eq('recurring_expense_id', recurringExpenseId)
+        .eq('year', year)
+        .eq('month', month)
+        .eq('updated_at', current.updated_at)
+        .select('recurring_expense_id')
+    } else if (current) {
+      result = await supabase.from('recurring_expense_monthly_amounts')
+        .update({ planned_amount: amount })
+        .eq('recurring_expense_id', recurringExpenseId)
+        .eq('year', year)
+        .eq('month', month)
+        .eq('updated_at', current.updated_at)
+        .select('recurring_expense_id')
+    } else {
+      result = await supabase.from('recurring_expense_monthly_amounts')
+        .insert({ recurring_expense_id: recurringExpenseId, year, month, planned_amount: amount })
+        .select('recurring_expense_id')
+    }
+    if (result.error) {
+      if (result.error.code === '23505') { refresh(); return 'Otro integrante guardó un importe para este mes. Los datos se actualizarán para que puedas revisarlos.' }
+      if (/after payment is linked/i.test(result.error.message)) return 'El importe previsto ya no puede cambiar porque este período tiene un pago vinculado.'
+      if (/before the recurring expense start/i.test(result.error.message)) return 'No puedes definir un importe antes del mes de inicio de la obligación.'
+      return 'No pudimos guardar el importe de este mes.'
+    }
+    if (!result.data?.length) { refresh(); return 'El importe cambió en otro dispositivo. Los datos se actualizarán para que puedas revisarlos.' }
+    refresh()
+    return null
+  }, [month, monthValue, refresh, spaceId, state.expenses, state.monthlyAmounts, state.spaceId, year])
   const recordPayments = useCallback(async (payments: RecurringPaymentPayload[]) => {
     if (!supabase) return 'No pudimos registrar los pagos.'
     setIsRecordingPayments(true)
@@ -125,5 +185,5 @@ export function useRecurringExpenses(spaceId: string | null, monthValue: string)
   }, [])
 
   const isCurrentSpace = state.spaceId === spaceId
-  return { ...state, expenses: isCurrentSpace ? state.expenses : [], payments: isCurrentSpace ? state.payments : [], isLoading: state.isLoading || !isCurrentSpace, isRecordingPayments, validityEnabled: RECURRING_VALIDITY_ENABLED, refresh, reload, createExpense, updateExpense, linkPayment, unlinkPayment, recordPayments }
+  return { ...state, expenses: isCurrentSpace ? state.expenses : [], payments: isCurrentSpace ? state.payments : [], monthlyAmounts: isCurrentSpace ? state.monthlyAmounts : [], isLoading: state.isLoading || !isCurrentSpace, isRecordingPayments, validityEnabled: RECURRING_VALIDITY_ENABLED, monthlyAmountsEnabled: RECURRING_MONTHLY_AMOUNTS_ENABLED, refresh, reload, createExpense, updateExpense, saveMonthlyAmount, linkPayment, unlinkPayment, recordPayments }
 }

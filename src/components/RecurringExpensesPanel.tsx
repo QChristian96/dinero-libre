@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { formatPen, getLocalMonthValue, toCents } from '../lib/financialSummary'
 import { getRecurringDueDate, getRecurringStatus } from '../lib/recurringExpenses'
+import { getEffectiveRecurringAmount, hasSpecificMonthlyAmount } from '../lib/recurringMonthlyAmounts'
 import { formatStartMonth, getEarliestPaymentMonth, getRecurringApplicability, monthToStartDate, startDateToMonth } from '../lib/recurringValidity'
 import type { RecurringExpense, RecurringExpensePayment, RecurringPaymentPayload } from '../hooks/useRecurringExpenses'
 import type { Category, FinancialTransaction } from '../hooks/useTransactions'
@@ -33,6 +34,7 @@ type RecurringExpensesPanelProps = {
   month: string
   spaceName?: string | null
   validityEnabled?: boolean
+  monthlyAmountsEnabled?: boolean
   isLoading: boolean
   error: string | null
   isRecordingPayments: boolean
@@ -40,6 +42,7 @@ type RecurringExpensesPanelProps = {
   onRetry: () => void
   onCreate: (input: ExpenseInput) => Promise<string | null>
   onUpdate: (id: string, input: ExpenseInput) => Promise<string | null>
+  onSaveMonthlyAmount: (expenseId: string, amount: number | null) => Promise<string | null>
   onLink: (expenseId: string, transactionId: string) => Promise<string | null>
   onUnlink: (paymentId: string) => Promise<string | null>
   onRecordPayments: (payments: RecurringPaymentPayload[]) => Promise<string | null>
@@ -94,6 +97,7 @@ function RecurringExpensesPanel({
   month,
   spaceName = null,
   validityEnabled = false,
+  monthlyAmountsEnabled = false,
   isLoading,
   error,
   isRecordingPayments,
@@ -101,6 +105,7 @@ function RecurringExpensesPanel({
   onRetry,
   onCreate,
   onUpdate,
+  onSaveMonthlyAmount,
   onLink,
   onUnlink,
   onRecordPayments,
@@ -109,6 +114,8 @@ function RecurringExpensesPanel({
   const [showCreate, setShowCreate] = useState(false)
   const [editing, setEditing] = useState<RecurringExpense | null>(null)
   const [linkingId, setLinkingId] = useState<string | null>(null)
+  const [monthlyAmountEditingId, setMonthlyAmountEditingId] = useState<string | null>(null)
+  const [monthlyAmountValue, setMonthlyAmountValue] = useState('')
   const [selectedTransactionId, setSelectedTransactionId] = useState('')
   const [selectedExpenseIds, setSelectedExpenseIds] = useState<string[]>([])
   const [drafts, setDrafts] = useState<Record<string, PaymentDraft>>({})
@@ -132,21 +139,23 @@ function RecurringExpensesPanel({
   const selectedExpenses = expenses.filter((expense) => selectedExpenseIds.includes(expense.id))
   const selectedTotal = selectedExpenses.reduce((total, expense) => {
     const draft = drafts[expense.id]
-    if (!draft) return total + toCents(expense.planned_amount)
+    if (!draft) return total + toCents(getEffectiveRecurringAmount(expense))
     return total + toCents(draft.amount)
   }, 0n)
   const expenseRows = expenses.map((expense) => {
     const payment = paymentByExpense.get(expense.id) ?? null
     const paidTransaction = payment ? transactions.find((transaction) => transaction.id === payment.transaction_id) ?? null : null
     const paidCents = paidTransaction ? toCents(paidTransaction.amount) : null
-    const plannedCents = toCents(expense.planned_amount)
+    const plannedCents = toCents(getEffectiveRecurringAmount(expense))
+    const referenceCents = toCents(expense.planned_amount)
+    const hasMonthlyAmount = hasSpecificMonthlyAmount(expense)
     const dueDate = getRecurringDueDate(year, monthNumber, expense.due_day)
     const status = getRecurringStatus(expense.is_active, Boolean(payment), dueDate)
     const applicability = validityEnabled ? getRecurringApplicability(expense.starts_on, month) : 'applies'
     const startMonth = startDateToMonth(expense.starts_on)
     const statusLabel = !expense.is_active ? 'inactivo' : payment ? 'pagado' : applicability === 'not_started' ? 'aún no inicia' : status
     const statusClass = !expense.is_active ? 'inactivo' : payment ? 'pagado' : applicability === 'not_started' ? 'programada' : status
-    return { expense, payment, paidCents, plannedCents, dueDate, status, applicability, startMonth, statusLabel, statusClass }
+    return { expense, payment, paidCents, plannedCents, referenceCents, hasMonthlyAmount, dueDate, status, applicability, startMonth, statusLabel, statusClass }
   })
   const visibleExpenseRows = expenseRows
     .filter(({ expense, payment, applicability }) => filter === 'all' || (filter === 'paid' ? Boolean(payment) : expense.is_active && !payment && applicability !== 'not_started'))
@@ -217,7 +226,7 @@ function RecurringExpensesPanel({
     setDrafts((current) => ({
       ...current,
       [expense.id]: {
-        amount: String(expense.planned_amount),
+        amount: String(getEffectiveRecurringAmount(expense)),
         categoryId: guessCategoryId(expense.name, expenseCategories),
         occurredOn: getRecurringDueDate(year, monthNumber, expense.due_day),
         idempotencyKey: crypto.randomUUID(),
@@ -229,6 +238,27 @@ function RecurringExpensesPanel({
   const updateDraft = (expenseId: string, changes: Partial<PaymentDraft>) => {
     setReviewError(null)
     setDrafts((current) => ({ ...current, [expenseId]: { ...current[expenseId], ...changes } }))
+  }
+
+  const saveMonthlyAmount = async (event: FormEvent<HTMLFormElement>, expense: RecurringExpense) => {
+    event.preventDefault()
+    const cents = parseCents(monthlyAmountValue)
+    if (!cents) {
+      setMessage('Ingresa un importe para este mes mayor que cero, con hasta dos decimales.')
+      return
+    }
+    const amount = Number(cents) / 100
+    const error = await run(() => onSaveMonthlyAmount(expense.id, amount))
+    if (error) return
+    setDrafts((current) => current[expense.id] ? { ...current, [expense.id]: { ...current[expense.id], amount: String(amount) } } : current)
+    setMonthlyAmountEditingId(null)
+  }
+
+  const resetToReferenceAmount = async (expense: RecurringExpense) => {
+    const error = await run(() => onSaveMonthlyAmount(expense.id, null))
+    if (error) return
+    setDrafts((current) => current[expense.id] ? { ...current, [expense.id]: { ...current[expense.id], amount: String(expense.planned_amount) } } : current)
+    setMonthlyAmountEditingId(null)
   }
 
   const confirmBatch = async () => {
@@ -307,7 +337,7 @@ function RecurringExpensesPanel({
           <p className="eyebrow">GASTOS FIJOS MENSUALES</p>
           <h2>Obligaciones</h2>
         </div>
-        <button className="text-button" onClick={() => { setEditing(null); setShowCreate(true) }} disabled={isBusy}>Nueva obligación</button>
+        <button className="text-button" onClick={() => { setMonthlyAmountEditingId(null); setEditing(null); setShowCreate(true) }} disabled={isBusy}>Nueva obligación</button>
       </div>
       <p className="planning-intro">Los montos previstos no se suman a tus gastos reales hasta que registres o vincules un pago.</p>
 
@@ -368,7 +398,7 @@ function RecurringExpensesPanel({
         <p className="transaction-state empty">No hay obligaciones en este filtro.</p>
       ) : (
         <div className="recurring-list">
-          {visibleExpenseRows.map(({ expense, payment, paidCents, plannedCents, dueDate, applicability, startMonth, statusLabel, statusClass }) => {
+          {visibleExpenseRows.map(({ expense, payment, paidCents, plannedCents, referenceCents, hasMonthlyAmount, dueDate, applicability, startMonth, statusLabel, statusClass }) => {
             const canPay = expense.is_active && !payment && applicability !== 'not_started'
             const isSelected = selectedExpenseIds.includes(expense.id)
 
@@ -395,17 +425,21 @@ function RecurringExpensesPanel({
                     {applicability === 'not_started' && startMonth
                       ? <span>Empieza: {formatStartMonth(startMonth)}</span>
                       : <span>Vence: {new Date(`${dueDate}T12:00:00`).toLocaleDateString('es-PE', { day: 'numeric', month: 'short' })}</span>}
-                    {paidCents !== null && paidCents !== plannedCents && <span>Previsto: {formatPen(plannedCents)}</span>}
+                    {paidCents !== null && paidCents !== plannedCents && <span>Previsto para el mes: {formatPen(plannedCents)}</span>}
                   </div>
                 </div>
                 <div className="recurring-amount">
                   <b>{formatPen(paidCents ?? plannedCents)}</b>
+                  <small className={payment ? 'real' : hasMonthlyAmount ? 'specific' : 'reference'}>{payment ? 'Pago real' : expense.amount_mode === 'variable' ? hasMonthlyAmount ? 'Este mes' : 'Referencial' : 'Fijo'}</small>
                 </div>
                 <span className={`recurring-status ${statusClass}`}>{statusLabel}</span>
                 <details className="recurring-menu" onClick={(event) => event.stopPropagation()}>
                   <summary aria-label={`Más acciones para ${expense.name}`}><span aria-hidden="true">•••</span></summary>
                   <div className="recurring-menu-popover">
-                  <button className="text-button" disabled={isBusy} onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setShowCreate(false); setEditing(expense) }}>Editar</button>
+                  <button className="text-button" disabled={isBusy} onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setMonthlyAmountEditingId(null); setShowCreate(false); setEditing(expense) }}>Editar obligación</button>
+                  {monthlyAmountsEnabled && expense.amount_mode === 'variable' && !payment && (
+                    <button className="text-button" disabled={isBusy} onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setMonthlyAmountValue(String(getEffectiveRecurringAmount(expense))); setMonthlyAmountEditingId(expense.id) }}>Importe de {formatStartMonth(month)}</button>
+                  )}
                   <button
                     className="text-button"
                     disabled={isBusy}
@@ -448,6 +482,17 @@ function RecurringExpensesPanel({
                   ) : null}
                   </div>
                 </details>
+                {monthlyAmountsEnabled && monthlyAmountEditingId === expense.id && !payment && (
+                  <form className="monthly-amount-form" onSubmit={(event) => void saveMonthlyAmount(event, expense)}>
+                    <div><strong>Importe de {formatStartMonth(month)}</strong><small>Solo cambia este período. Referencial: {formatPen(referenceCents)}</small></div>
+                    <label><span>S/</span><input value={monthlyAmountValue} onChange={(event) => setMonthlyAmountValue(event.target.value)} inputMode="decimal" placeholder="0.00" autoFocus disabled={isBusy} aria-label={`Importe previsto de ${expense.name} para ${formatStartMonth(month)}`} /></label>
+                    <footer>
+                      <button type="button" onClick={() => setMonthlyAmountEditingId(null)} disabled={isBusy}>Cancelar</button>
+                      {hasMonthlyAmount && <button type="button" onClick={() => void resetToReferenceAmount(expense)} disabled={isBusy}>Usar referencial</button>}
+                      <button type="submit" className="primary" disabled={isBusy}>{isBusy ? 'Guardando…' : 'Guardar este mes'}</button>
+                    </footer>
+                  </form>
+                )}
                 {expense.is_active && linkingId === expense.id && (
                   <div className="payment-link">
                     <select value={selectedTransactionId} onChange={(event) => setSelectedTransactionId(event.target.value)} disabled={isBusy}>
@@ -670,7 +715,7 @@ function RecurringForm({
 
       <div className="recurring-form-row">
         <label className="recurring-field">
-          Importe previsto
+          {amountMode === 'variable' ? 'Importe referencial' : 'Importe previsto'}
           <span className="recurring-money-input"><i>S/</i><input value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" inputMode="decimal" required disabled={isSaving} /></span>
         </label>
         <label className="recurring-field">
@@ -685,7 +730,7 @@ function RecurringForm({
           <button type="button" className={amountMode === 'fixed' ? 'selected' : ''} onClick={() => setAmountMode('fixed')} disabled={isSaving}>Fijo</button>
           <button type="button" className={amountMode === 'variable' ? 'selected' : ''} onClick={() => setAmountMode('variable')} disabled={isSaving}>Variable</button>
         </div>
-        <small>{amountMode === 'fixed' ? 'El pago debe coincidir con el importe previsto.' : 'El pago puede variar cada mes.'}</small>
+        <small>{amountMode === 'fixed' ? 'El pago debe coincidir con el importe previsto.' : 'Se usa en meses sin importe específico; el pago real también puede variar.'}</small>
       </fieldset>
 
       {validityEnabled && (

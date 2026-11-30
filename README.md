@@ -98,6 +98,17 @@ anterior: `NULL` significa fecha inicial desconocida, no obligación inexistente
 No se inventan atrasos históricos. Las obligaciones nuevas con `starts_on`
 definido solo se reservan desde su mes de inicio.
 
+Los importes previstos específicos de obligaciones variables se habilitan solo
+después de aplicar `supabase/migrations/011_recurring_expense_monthly_amounts.sql`
+y configurar:
+
+```env
+VITE_RECURRING_MONTHLY_AMOUNTS_ENABLED=true
+```
+
+Sin esa variable, la aplicación no consulta la tabla 011 y continúa usando
+`planned_amount` como referencia para todos los meses.
+
 ### Desarrollo
 
 ```bash

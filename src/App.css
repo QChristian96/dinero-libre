@@ -145,6 +145,8 @@ h1, h2, p { margin-top: 0; } h1 { margin-bottom: 0; font-size: 28px; letter-spac
 .recurring-amount { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; }
 .recurring-amount b { color: #294d40; font-size: 13px; overflow-wrap: anywhere; text-align: right; }
 .recurring-amount small { color: #7b8881; font-size: 9px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.recurring-amount small.specific { color: #286248; }
+.recurring-amount small.real { color: #4f6259; }
 .recurring-guidance { display: grid; gap: 5px; margin: -2px 0 10px; }
 .recurring-guidance p { display: flex; align-items: flex-start; gap: 7px; margin: 0; color: #68776f; font-size: 10px; line-height: 1.4; }
 .recurring-guidance p > span { display: grid; place-items: center; flex: 0 0 auto; width: 17px; height: 17px; border-radius: 50%; color: #286248; background: #e4f1e9; font-size: 9px; font-weight: 900; }
@@ -152,6 +154,19 @@ h1, h2, p { margin-top: 0; } h1 { margin-bottom: 0; font-size: 28px; letter-spac
 .recurring-card { padding: 12px; }
 .recurring-info > strong { line-height: 1.3; overflow-wrap: anywhere; }
 .recurring-info > span { line-height: 1.35; }
+.monthly-amount-form { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, .65fr); gap: 8px 10px; margin-top: 3px; padding: 10px; border-top: 1px solid #e1e9e4; background: #f8fbf8; }
+.monthly-amount-form > div { min-width: 0; }
+.monthly-amount-form > div strong, .monthly-amount-form > div small { display: block; }
+.monthly-amount-form > div strong { color: #304d41; font-size: 11px; }
+.monthly-amount-form > div small { margin-top: 3px; color: #718078; font-size: 9px; line-height: 1.35; }
+.monthly-amount-form > label { display: flex; min-width: 0; align-items: center; border: 1px solid #d9e2dc; border-radius: 8px; background: #fff; }
+.monthly-amount-form > label:focus-within { border-color: #4a9876; box-shadow: 0 0 0 3px #4a987622; }
+.monthly-amount-form > label span { padding-left: 8px; color: #286248; font-size: 11px; font-weight: 800; }
+.monthly-amount-form input { width: 100%; min-width: 0; border: 0; outline: 0; padding: 9px 8px 9px 4px; color: #263c32; background: transparent; font-weight: 800; }
+.monthly-amount-form footer { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 7px; }
+.monthly-amount-form footer button { min-height: 38px; border: 1px solid #d8e1db; border-radius: 7px; padding: 7px 9px; color: #536159; background: #fff; font-size: 10px; font-weight: 800; }
+.monthly-amount-form footer button.primary { color: #fff; border-color: #266c53; background: #266c53; }
+.monthly-amount-form footer button:disabled { opacity: .6; }
 .review-payments { width: 100%; min-height: 44px; margin-top: 14px; border: 1px solid #266c53; border-radius: 10px; padding: 12px; color: #fff; background: #266c53; font-size: 13px; font-weight: 800; }
 .review-payments:disabled { cursor: not-allowed; opacity: .62; }
 .payment-review { margin-top: 16px; padding: 15px; border: 1px solid #dbe5de; border-radius: 12px; background: #f8fbf8; }
@@ -841,4 +856,8 @@ body.recurring-review-open .floating-add { visibility: hidden; pointer-events: n
   .monthly-quick-stats span,
   .category-bar-foot small,
   .category-bar-foot em { font-size: 10px; }
+  .monthly-amount-form { grid-template-columns: minmax(0, 1fr); padding: 9px; }
+  .monthly-amount-form input { font-size: 16px; }
+  .monthly-amount-form footer { flex-wrap: wrap; }
+  .monthly-amount-form footer button { flex: 1 1 105px; }
 }

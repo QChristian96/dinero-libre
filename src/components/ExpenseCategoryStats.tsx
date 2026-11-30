@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import type { Category, FinancialTransaction, TransactionType } from '../hooks/useTransactions'
+import type { Category, TransactionValues } from '../hooks/useTransactions'
 import { aggregateExpensesByCategory, filterExpenseTransactions, formatExpensePercentage } from '../lib/expenseAnalytics'
 import { formatPen } from '../lib/financialSummary'
 import TransactionsList from './TransactionsList'
+import { summarizeSmallExpenses } from '../lib/categoryBudgets'
+import type { MovementItem } from '../lib/movements'
 
 type ExpenseCategoryStatsProps = {
-  movements: FinancialTransaction[]
+  movements: MovementItem[]
   categories: Category[]
   spaceId: string | null
   month: string
@@ -13,7 +15,7 @@ type ExpenseCategoryStatsProps = {
   isLoading: boolean
   error: string | null
   onRetry: () => void
-  onUpdate: (id: string, values: { transaction_type: TransactionType; amount: number; category_id: string; description: string | null; occurred_on: string }) => Promise<string | null>
+  onUpdate: (id: string, values: TransactionValues) => Promise<string | null>
   onDelete: (id: string) => Promise<string | null>
 }
 
@@ -25,6 +27,7 @@ function ExpenseCategoryStats({ movements, categories, spaceId, month, currentUs
   if (!spaceId) return <p className="transaction-state">Selecciona un espacio para consultar sus gastos.</p>
 
   const analytics = aggregateExpensesByCategory(movements, categories, spaceId, month)
+  const smallExpenses = summarizeSmallExpenses(movements, spaceId, month)
   const selectedCategory = analytics.categories.find((category) => category.categoryId === selectedCategoryId) ?? null
 
   if (selectedCategoryId) {
@@ -44,6 +47,7 @@ function ExpenseCategoryStats({ movements, categories, spaceId, month, currentUs
   return <section className="expense-stats" aria-labelledby="expense-stats-title">
     <div className="expense-stats-total"><div><p className="eyebrow">TOTAL REAL DEL MES</p><h2 id="expense-stats-title">Gastos por categoría</h2></div><strong>{formatPen(analytics.totalExpenseCents)}</strong></div>
     <p className="expense-stats-help">Incluye gastos en efectivo/débito y consumos con tarjeta de crédito del mes. Los pagos al banco no se cuentan como un nuevo gasto.</p>
+    <div className="small-expense-summary"><span>Gastos de hasta S/ 10</span><b>{smallExpenses.count} operación{smallExpenses.count === 1 ? '' : 'es'} · {formatPen(smallExpenses.totalCents)}</b></div>
     <div className="category-bars">
       {analytics.categories.map((category) => <button type="button" key={category.categoryId} onClick={() => setSelectedCategoryId(category.categoryId)} aria-label={`Ver movimientos de ${category.categoryName}`}>
         <span className="category-bar-heading"><b>{category.categoryName}</b><strong>{formatPen(category.amountCents)}</strong></span>

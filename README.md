@@ -137,6 +137,22 @@ verifica los vínculos TC antes de confirmar un pago en efectivo.
 Sin la variable, la aplicación conserva el comportamiento anterior y no consulta
 las tablas de tarjeta.
 
+La migración `supabase/migrations/013_category_budgets_and_meal_types.sql` añade
+presupuestos mensuales por categoría y un tipo opcional para gastos de
+Alimentación. Después de aplicarla, habilite la interfaz con:
+
+```env
+VITE_CATEGORY_BUDGETS_ENABLED=true
+```
+
+Los presupuestos por categoría son controles informativos: no reemplazan ni
+reducen el presupuesto global, el saldo acumulado o el disponible estimado. El
+tipo de alimentación puede ser **Comida en casa** o **Preparada / fuera**; ambos
+usan el mismo presupuesto de Alimentación y los movimientos históricos quedan
+sin tipo. Sin la variable, la aplicación no consulta las columnas ni la tabla de
+la migración 013. Para que los cálculos incluyan consumos TC, mantenga también
+`VITE_CREDIT_CARD_ENABLED=true`.
+
 ### Desarrollo
 
 ```bash

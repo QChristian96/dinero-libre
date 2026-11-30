@@ -9,6 +9,7 @@ import MonthlySavingsPanel from './components/MonthlySavingsPanel'
 import AccumulatedBalancePanel from './components/AccumulatedBalancePanel'
 import ExpenseCategoryStats from './components/ExpenseCategoryStats'
 import CreditCardPanel from './components/CreditCardPanel'
+import CategoryBudgetsPanel from './components/CategoryBudgetsPanel'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import { clearSpacesSelection, useSpaces } from './hooks/useSpaces'
 import { useTransactions, type Category, type FinancialTransaction, type TransactionInput, type TransactionType } from './hooks/useTransactions'
@@ -19,10 +20,13 @@ import { useMonthlySavings } from './hooks/useMonthlySavings'
 import { useFreeMoney } from './hooks/useFreeMoney'
 import { useAccumulatedBalance } from './hooks/useAccumulatedBalance'
 import { useCreditCard, type CreditCardConsumptionInput } from './hooks/useCreditCard'
+import { useCategoryBudgets } from './hooks/useCategoryBudgets'
 import { getCreditCardPaidRecurringExpenseIds, getCreditCardRecurringPaymentDetails, calculateCreditCardPosition } from './lib/creditCard'
 import { mergeMovements, type MovementItem } from './lib/movements'
 import { getMonthBounds } from './lib/reconciliation'
 import { getDatePreset, getLocalDateValue, getLocalYesterdayValue, getRecentCategoryIds, parsePositiveAmount } from './lib/transactionForm'
+import { CATEGORY_BUDGETS_ENABLED } from './lib/features'
+import { MEAL_TYPE_OPTIONS, type MealType } from './lib/mealTypes'
 import './App.css'
 
 type Section = 'inicio' | 'movimientos' | 'planificacion' | 'configuracion'
@@ -129,6 +133,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
   const spaces = useSpaces(userId)
   const transactions = useTransactions(spaces.selectedSpace?.id ?? null, selectedMonth)
   const budget = useBudget(spaces.selectedSpace?.id ?? null, selectedMonth)
+  const categoryBudgets = useCategoryBudgets(spaces.selectedSpace?.id ?? null, selectedMonth)
   const recurringExpenses = useRecurringExpenses(spaces.selectedSpace?.id ?? null, selectedMonth)
   const monthlySavings = useMonthlySavings(spaces.selectedSpace?.id ?? null, selectedMonth)
   const accumulatedBalance = useAccumulatedBalance(spaces.selectedSpace?.id ?? null, selectedMonth)
@@ -294,6 +299,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
           transactions={transactions}
           movements={movements}
           budget={budget}
+          categoryBudgets={categoryBudgets}
           recurringExpenses={recurringExpenses}
           monthlySavings={monthlySavings}
           creditCard={creditCard}
@@ -343,7 +349,7 @@ function Home({ userFirstName, spaces, transactions, budget, summary, freeMoney,
   </>
 }
 
-function PlanningSection({ transactions, movements, budget, recurringExpenses, monthlySavings, creditCard, creditCardPayments, month, spaceName, spaceId, currentUserId, activeTab, onTabChange, onMonthChange, onPaymentsRecorded, onCreditCardChanged }: { transactions: ReturnType<typeof useTransactions>; movements: MovementItem[]; budget: ReturnType<typeof useBudget>; recurringExpenses: ReturnType<typeof useRecurringExpenses>; monthlySavings: ReturnType<typeof useMonthlySavings>; creditCard: ReturnType<typeof useCreditCard>; creditCardPayments: ReturnType<typeof getCreditCardRecurringPaymentDetails>; month: string; spaceName: string | null; spaceId: string | null; currentUserId: string; activeTab: PlanningTab; onTabChange: (tab: PlanningTab) => void; onMonthChange: (month: string) => void; onPaymentsRecorded: () => Promise<boolean>; onCreditCardChanged: () => Promise<boolean> }) {
+function PlanningSection({ transactions, movements, budget, categoryBudgets, recurringExpenses, monthlySavings, creditCard, creditCardPayments, month, spaceName, spaceId, currentUserId, activeTab, onTabChange, onMonthChange, onPaymentsRecorded, onCreditCardChanged }: { transactions: ReturnType<typeof useTransactions>; movements: MovementItem[]; budget: ReturnType<typeof useBudget>; categoryBudgets: ReturnType<typeof useCategoryBudgets>; recurringExpenses: ReturnType<typeof useRecurringExpenses>; monthlySavings: ReturnType<typeof useMonthlySavings>; creditCard: ReturnType<typeof useCreditCard>; creditCardPayments: ReturnType<typeof getCreditCardRecurringPaymentDetails>; month: string; spaceName: string | null; spaceId: string | null; currentUserId: string; activeTab: PlanningTab; onTabChange: (tab: PlanningTab) => void; onMonthChange: (month: string) => void; onPaymentsRecorded: () => Promise<boolean>; onCreditCardChanged: () => Promise<boolean> }) {
   const visibleActiveTab = activeTab === 'tarjeta' && !creditCard.enabled ? 'presupuestos' : activeTab
   const summary = summarizeMonth(movements, month)
   const budgetProgress = budget.budget ? calculateBudgetProgress(budget.budget.amount, summary.expenseCents) : null
@@ -365,6 +371,7 @@ function PlanningSection({ transactions, movements, budget, recurringExpenses, m
     <div id="planning-panel-presupuestos" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-presupuestos" hidden={visibleActiveTab !== 'presupuestos'}>
       <div className="planning-panel-heading"><h2>Presupuesto global</h2><p>Límite mensual del espacio, comparado con tus gastos reales.</p></div>
       <BudgetPanel compact budgetAmount={budget.budget?.amount ?? null} progress={budgetProgress} isLoading={budget.isLoading || financialLoading} error={budget.error ?? cardError} onRetry={() => { budget.refresh(); if (creditCard.enabled) creditCard.refresh() }} onSave={budget.saveBudget} onDelete={budget.deleteBudget} />
+      {categoryBudgets.enabled && <CategoryBudgetsPanel key={`${spaceId ?? ''}:${month}`} budgets={categoryBudgets.budgets} categories={transactions.categories} movements={movements} spaceId={spaceId} month={month} isLoading={categoryBudgets.isLoading || financialLoading} error={categoryBudgets.error ?? cardError} onRetry={() => { categoryBudgets.refresh(); transactions.refresh(); if (creditCard.enabled) creditCard.refresh() }} onSave={categoryBudgets.saveBudget} onDelete={categoryBudgets.deleteBudget} />}
     </div>
 
     <div id="planning-panel-obligaciones" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-obligaciones" hidden={visibleActiveTab !== 'obligaciones'}>
@@ -419,6 +426,7 @@ function MovementForm({ spaceName, categories, recentTransactions, creditCardEna
   const [transactionType, setTransactionType] = useState<TransactionType>('expense')
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'credit_card'>('cash')
   const [categoryId, setCategoryId] = useState('')
+  const [mealType, setMealType] = useState<MealType | ''>('')
   const [amount, setAmount] = useState('')
   const [today] = useState(getLocalDateValue)
   const [yesterday] = useState(getLocalYesterdayValue)
@@ -436,6 +444,7 @@ function MovementForm({ spaceName, categories, recentTransactions, creditCardEna
     .filter((category): category is Category => Boolean(category))
   const datePreset = getDatePreset(date, today, yesterday)
   const usingCreditCard = creditCardEnabled && transactionType === 'expense' && paymentMethod === 'credit_card'
+  const showMealType = CATEGORY_BUDGETS_ENABLED && transactionType === 'expense' && categoryId === 'alimentacion'
 
   useEffect(() => {
     document.body.classList.add('movement-dialog-open')
@@ -446,6 +455,13 @@ function MovementForm({ spaceName, categories, recentTransactions, creditCardEna
     setTransactionType(type)
     setPaymentMethod('cash')
     setCategoryId('')
+    setMealType('')
+    setError(null)
+  }
+
+  const selectCategory = (nextCategoryId: string) => {
+    setCategoryId(nextCategoryId)
+    if (nextCategoryId !== 'alimentacion') setMealType('')
     setError(null)
   }
 
@@ -480,6 +496,7 @@ function MovementForm({ spaceName, categories, recentTransactions, creditCardEna
           amount_cents: toCents(amount.trim().replace(',', '.')).toString(),
           category_id: categoryId,
           description: description.trim() || null,
+          meal_type: showMealType && mealType ? mealType : null,
           occurred_on: date,
           idempotency_key: idempotencyKey,
         })
@@ -488,6 +505,7 @@ function MovementForm({ spaceName, categories, recentTransactions, creditCardEna
           amount: numericAmount,
           category_id: categoryId,
           description: description.trim() || null,
+          meal_type: showMealType && mealType ? mealType : null,
           occurred_on: date,
           idempotency_key: idempotencyKey,
         })
@@ -535,9 +553,11 @@ function MovementForm({ spaceName, categories, recentTransactions, creditCardEna
             <label className="amount-field compact-amount">Importe <div><span>S/</span><input value={amount} onChange={(event) => { setAmount(event.target.value); setError(null) }} inputMode="decimal" placeholder="0.00" autoFocus disabled={isSaving} /></div></label>
 
             <fieldset className="category-fieldset"><legend>Categoría</legend>
-              {recentCategories.length > 0 && <div className="recent-categories" aria-label="Categorías usadas recientemente">{recentCategories.map((category) => <button type="button" className={categoryId === category.id ? 'selected' : ''} key={category.id} onClick={() => { setCategoryId(category.id); setError(null) }} disabled={isSaving}>{category.name}</button>)}</div>}
-              <span className="select-wrap category-select-secondary"><select value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setError(null) }} disabled={isSaving} required><option value="" disabled>{categories.length === 0 ? 'Cargando categorías…' : 'Ver todas las categorías'}</option>{availableCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select><Icon name="chevron" size={17} /></span>
+              {recentCategories.length > 0 && <div className="recent-categories" aria-label="Categorías usadas recientemente">{recentCategories.map((category) => <button type="button" className={categoryId === category.id ? 'selected' : ''} key={category.id} onClick={() => selectCategory(category.id)} disabled={isSaving}>{category.name}</button>)}</div>}
+              <span className="select-wrap category-select-secondary"><select value={categoryId} onChange={(event) => selectCategory(event.target.value)} disabled={isSaving} required><option value="" disabled>{categories.length === 0 ? 'Cargando categorías…' : 'Ver todas las categorías'}</option>{availableCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select><Icon name="chevron" size={17} /></span>
             </fieldset>
+
+            {showMealType && <fieldset className="meal-type-fieldset"><legend>Tipo de alimentación <small>opcional</small></legend><div className="meal-type-toggle"><button type="button" className={mealType === '' ? 'selected' : ''} onClick={() => setMealType('')} disabled={isSaving}>Sin tipo</button>{MEAL_TYPE_OPTIONS.map((option) => <button type="button" className={mealType === option.value ? 'selected' : ''} key={option.value} onClick={() => setMealType(option.value)} disabled={isSaving}>{option.shortLabel}</button>)}</div></fieldset>}
 
             <fieldset className="date-fieldset"><legend>Fecha</legend><div className="date-presets"><button type="button" className={datePreset === 'today' ? 'selected' : ''} onClick={() => { setDate(today); setError(null) }} disabled={isSaving}>Hoy</button><button type="button" className={datePreset === 'yesterday' ? 'selected' : ''} onClick={() => { setDate(yesterday); setError(null) }} disabled={isSaving}>Ayer</button><button type="button" className={datePreset === 'other' ? 'selected' : ''} onClick={() => setDate('')} disabled={isSaving}>Otra fecha</button></div>{datePreset === 'other' && <span className="input-with-icon other-date"><input type="date" value={date} onChange={(event) => { setDate(event.target.value); setError(null) }} disabled={isSaving} required /><Icon name="calendar" size={17} /></span>}</fieldset>
 

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { toCents } from '../lib/financialSummary'
+import { CATEGORY_BUDGETS_ENABLED } from '../lib/features'
+import { normalizeMealType, type MealType } from '../lib/mealTypes'
 import type { CreditCardEntry, CreditCardEntryType, CreditCardRecurringPayment } from '../lib/creditCard'
 
 export const CREDIT_CARD_ENABLED = import.meta.env.VITE_CREDIT_CARD_ENABLED === 'true'
@@ -26,6 +28,7 @@ export type CreditCardConsumptionInput = {
   occurred_on: string
   idempotency_key: string
   description?: string | null
+  meal_type?: MealType | null
   recurring_expense_id?: string | null
 }
 
@@ -35,6 +38,7 @@ type RawCreditCardEntry = {
   entry_type: CreditCardEntryType
   amount: string | number
   category_id: string | null
+  meal_type?: string | null
   corrects_entry_id: string | null
   correction_sign: number | null
   description: string | null
@@ -70,6 +74,7 @@ function parseEntry(row: RawCreditCardEntry): CreditCardEntry {
     entryType: row.entry_type,
     amountCents: toCents(row.amount),
     categoryId: row.category_id,
+    mealType: normalizeMealType(row.meal_type),
     occurredOn: row.occurred_on,
     idempotencyKey: row.idempotency_key,
     correctsEntryId: row.corrects_entry_id,
@@ -147,8 +152,9 @@ export function useCreditCard(spaceId: string | null) {
       return true
     }
 
+    const entryColumns = `id, credit_card_id, entry_type, amount, category_id, corrects_entry_id, correction_sign, description, occurred_on, created_by, idempotency_key, created_at${CATEGORY_BUDGETS_ENABLED ? ', meal_type' : ''}`
     const entryResult = await client.from('credit_card_entries')
-      .select('id, credit_card_id, entry_type, amount, category_id, corrects_entry_id, correction_sign, description, occurred_on, created_by, idempotency_key, created_at')
+      .select(entryColumns)
       .eq('credit_card_id', card.id)
       .order('occurred_on', { ascending: true })
       .order('created_at', { ascending: true })
@@ -158,7 +164,7 @@ export function useCreditCard(spaceId: string | null) {
       return false
     }
 
-    const entries = ((entryResult.data ?? []) as RawCreditCardEntry[]).map(parseEntry)
+    const entries = ((entryResult.data ?? []) as unknown as RawCreditCardEntry[]).map(parseEntry)
     const entryIds = entries.map((entry) => entry.id)
     const linkResult = entryIds.length
       ? await client.from('credit_card_recurring_expense_payments')
@@ -225,12 +231,29 @@ export function useCreditCard(spaceId: string | null) {
         occurred_on: item.occurred_on,
         idempotency_key: item.idempotency_key,
         description: item.description?.trim() || null,
+        ...(CATEGORY_BUDGETS_ENABLED ? { meal_type: item.meal_type ?? null } : {}),
         recurring_expense_id: item.recurring_expense_id ?? null,
       })),
     })
     if (error) {
       if (error.code === '23505') await reload()
       return creditCardError(error, 'No pudimos registrar los consumos con tarjeta.')
+    }
+
+    if (CATEGORY_BUDGETS_ENABLED) {
+      for (const item of consumptions.filter((consumption) => consumption.meal_type)) {
+        const { error: mealTypeError } = await supabase.rpc('set_credit_card_consumption_meal_type', {
+          p_idempotency_key: item.idempotency_key,
+          p_meal_type: item.meal_type,
+        })
+        if (mealTypeError) {
+          await reload()
+          if (/could not find the function|schema cache|does not exist/i.test(mealTypeError.message)) {
+            return 'El consumo fue registrado, pero no pudimos guardar el tipo de alimentación. Verifica la migración 013 y reintenta con el mismo formulario.'
+          }
+          return creditCardError(mealTypeError, 'El consumo fue registrado, pero no pudimos guardar el tipo de alimentación. Reintenta para completarlo.')
+        }
+      }
     }
     await reload()
     return null

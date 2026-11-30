@@ -57,5 +57,6 @@ export function calculateBudgetProgress(budgetAmount: string | number, expenseCe
 }
 
 export function formatPercent(basisPoints: bigint) {
-  return `${basisPoints / 100n}.${(basisPoints % 100n).toString().padStart(2, '0')}%`
+  const absolute = basisPoints < 0n ? -basisPoints : basisPoints
+  return `${basisPoints < 0n ? '-' : ''}${absolute / 100n}.${(absolute % 100n).toString().padStart(2, '0')}%`
 }

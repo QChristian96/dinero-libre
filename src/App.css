@@ -322,6 +322,36 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .planning-tab-panel .savings-card { box-shadow: 0 5px 14px #2543340a; }
 .budget-card.budget-compact { padding: 15px; }
 .budget-card.budget-compact .progress { margin: 12px 0 8px; }
+.category-budgets { margin-top: 18px; padding-top: 16px; border-top: 1px solid #e1e8e3; }
+.category-budget-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.category-budget-heading h3 { font-size: 14px; }
+.category-budget-heading p { margin-top: 3px; color: #718078; font-size: 10px; }
+.category-budget-empty { width: 100%; min-height: 42px; border: 1px dashed #b9cdc1; border-radius: 9px; color: #287058; background: #fbfdfb; font-size: 11px; font-weight: 800; }
+.category-budget-list { display: grid; gap: 7px; }
+.category-budget-row { padding: 11px 12px; border: 1px solid #e0e8e3; border-radius: 10px; background: #fff; }
+.category-budget-main, .category-budget-foot, .category-budget-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.category-budget-main strong { font-size: 12px; }
+.category-budget-main span { color: #536159; font-size: 10px; font-weight: 700; }
+.category-budget-progress { height: 5px; margin: 8px 0 6px; overflow: hidden; border-radius: 5px; background: #e7eee9; }
+.category-budget-progress i { display: block; height: 100%; border-radius: inherit; background: #3b9172; }
+.category-budget-row.exceeded .category-budget-progress i { background: #bd624b; }
+.category-budget-foot { color: #718078; font-size: 9px; }
+.category-budget-foot b { color: #287058; font-size: 10px; }
+.category-budget-row.exceeded .category-budget-foot b { color: #a34c37; }
+.meal-budget-detail { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 8px; padding-top: 7px; border-top: 1px solid #edf1ee; color: #718078; font-size: 9px; }
+.meal-budget-detail b { margin-left: 3px; color: #3d554a; }
+.category-budget-actions { justify-content: flex-end; margin-top: 7px; }
+.category-budget-actions button { min-height: 28px; border: 0; padding: 3px; color: #287058; background: none; font-size: 9px; font-weight: 800; }
+.category-budget-actions button.danger { color: #a34c37; }
+.category-budget-form { display: grid; gap: 8px; margin-top: 9px; padding: 11px; border: 1px solid #dbe5de; border-radius: 9px; background: #f8fbf8; }
+.category-budget-form label { color: #536159; font-size: 10px; font-weight: 800; }
+.category-budget-form select, .category-budget-form input { width: 100%; margin-top: 5px; border: 1px solid #d9e2dc; border-radius: 7px; padding: 8px; background: #fff; font-size: 12px; }
+.category-budget-form label > div { display: flex; align-items: center; margin-top: 5px; border: 1px solid #d9e2dc; border-radius: 7px; background: #fff; }
+.category-budget-form label > div span { padding-left: 9px; color: #287058; }
+.category-budget-form label > div input { margin: 0; border: 0; }
+.category-budget-form footer { display: flex; justify-content: flex-end; gap: 7px; }
+.category-budget-form button { border: 1px solid #dbe3de; border-radius: 6px; padding: 7px 9px; color: #536159; background: #fff; font-size: 10px; font-weight: 800; }
+.category-budget-form button[type="submit"] { color: #fff; border-color: #266c53; background: #266c53; }
 
 /* Filtros y menú secundario de obligaciones. */
 .recurring-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-bottom: 11px; padding: 3px; border: 1px solid #dce5df; border-radius: 10px; background: #edf2ee; }
@@ -533,6 +563,8 @@ body.balance-dialog-open { overflow: hidden; }
 .expense-stats-total h2 { font-size: 18px; }
 .expense-stats-total > strong { color: #b85c47; font-size: 22px; letter-spacing: -.04em; white-space: nowrap; }
 .expense-stats-help { margin: -5px 2px 13px; color: #718078; font-size: 10px; }
+.small-expense-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid #e2e9e4; border-radius: 8px; color: #65736c; background: #f8faf8; font-size: 10px; }
+.small-expense-summary b { color: #365a4b; font-size: 10px; text-align: right; }
 .category-bars { display: grid; gap: 8px; }
 .category-bars > button { width: 100%; min-width: 0; min-height: 74px; border: 1px solid #e0e8e3; border-radius: 11px; padding: 11px 12px; color: #263c32; background: #fff; text-align: left; }
 .category-bars > button:hover { border-color: #a8c7b5; background: #fbfdfb; }
@@ -917,6 +949,12 @@ body.recurring-review-open .floating-add { visibility: hidden; pointer-events: n
 .payment-method-toggle button { flex: 1 1 0; min-height: 36px; border: 0; border-radius: 6px; padding: 7px 8px; color: #68776f; background: transparent; font-size: 11px; font-weight: 800; }
 .payment-method-toggle button.selected { color: #215e49; background: #fff; box-shadow: 0 1px 3px #2543341c; }
 .payment-method-toggle button:disabled { cursor: not-allowed; opacity: .5; }
+.meal-type-fieldset { min-width: 0; border: 0; padding: 0; }
+.meal-type-fieldset legend small { color: #839088; font-size: 9px; font-weight: 600; }
+.meal-type-toggle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; border: 1px solid #dce4df; border-radius: 9px; background: #edf2ee; }
+.meal-type-toggle button { min-width: 0; min-height: 34px; border: 0; border-radius: 6px; padding: 6px 4px; color: #68776f; background: transparent; font-size: 10px; font-weight: 800; }
+.meal-type-toggle button.selected { color: #215e49; background: #fff; box-shadow: 0 1px 3px #2543341c; }
+.meal-type-badge { display: inline-block; margin-left: 5px; padding: 1px 5px; border-radius: 4px; color: #75571b; background: #fff2cf; font-size: 8px; font-style: normal; font-weight: 900; vertical-align: middle; }
 .payment-method-batch { display: grid; gap: 7px; margin-bottom: 12px; padding: 11px 12px; border: 1px solid #dbe5de; border-radius: 10px; background: #fff; }
 .payment-method-batch > span { color: #536159; font-size: 10px; font-weight: 800; }
 .payment-method-batch small { color: #718078; font-size: 10px; font-weight: 500; }

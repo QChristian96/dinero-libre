@@ -1,3 +1,5 @@
+import type { MealType } from './mealTypes.ts'
+
 export type CreditCardEntryType = 'opening_balance' | 'consumption' | 'payment' | 'correction'
 
 export type CreditCardEntry = {
@@ -6,6 +8,7 @@ export type CreditCardEntry = {
   entryType: CreditCardEntryType
   amountCents: bigint
   categoryId: string | null
+  mealType?: MealType | null
   occurredOn: string
   idempotencyKey: string
   correctsEntryId?: string | null

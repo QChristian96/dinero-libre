@@ -34,7 +34,7 @@ function entry(id: string, entryType: CreditCardEntry['entryType'], amountCents:
 
 test('fusiona movimientos de efectivo y TC sin duplicar consumos ni incluir pagos al banco', () => {
   const cash = transaction('cash', { amount: '50.00', category_id: 'servicios', occurred_on: '2026-11-05' })
-  const purchase = entry('purchase', 'consumption', 18_000n, '2026-11-10', 'alimentacion')
+  const purchase: CreditCardEntry = { ...entry('purchase', 'consumption', 18_000n, '2026-11-10', 'alimentacion'), mealType: 'prepared' }
   const correction: CreditCardEntry = { ...entry('correction', 'correction', 16_200n, '2026-11-10', 'alimentacion'), correctsEntryId: purchase.id, correctionSign: -1 }
   const payment = entry('payment', 'payment', 40_000n, '2026-11-12')
   const opening = entry('opening', 'opening_balance', 20_000n, '2026-11-01')
@@ -52,8 +52,11 @@ test('fusiona movimientos de efectivo y TC sin duplicar consumos ni incluir pago
   assert.equal(mergedPurchase?.transaction_type, 'expense')
   assert.equal(mergedPurchase?.amount, '180.00')
   assert.equal(mergedPurchase?.categories?.name, 'Alimentación')
+  assert.equal(mergedPurchase?.meal_type, 'prepared')
   assert.equal(mergedCorrection?.creditCardEntryType, 'correction')
   assert.equal(mergedCorrection?.amount, '-162.00')
+  assert.equal(mergedCorrection?.meal_type, 'prepared')
+  assert.equal(mergedCorrection?.operationId, mergedPurchase?.operationId)
 })
 
 test('el resumen y las estadísticas netean correcciones TC y excluyen pagos bancarios', () => {

@@ -17,6 +17,8 @@ export type FinancialTransaction = {
   occurred_on: string
   created_at: string
   categories: { name: string } | null
+  source?: 'transaction' | 'credit_card'
+  creditCardEntryType?: 'consumption' | 'correction'
 }
 
 export type TransactionInput = Pick<FinancialTransaction, 'transaction_type' | 'amount' | 'category_id' | 'description' | 'occurred_on'> & { idempotency_key: string }

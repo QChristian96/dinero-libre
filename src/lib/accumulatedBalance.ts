@@ -1,5 +1,5 @@
 export type BalanceEntry = {
-  kind: 'opening' | 'income' | 'expense' | 'adjustment'
+  kind: 'opening' | 'income' | 'expense' | 'card_payment' | 'adjustment'
   amountCents: bigint
   occurredOn: string
 }
@@ -22,7 +22,7 @@ export function calculateAccumulatedBalance(entries: BalanceEntry[], throughDate
     if (entry.occurredOn > throughDate) continue
     if (entry.kind === 'opening') openingCents += entry.amountCents
     else if (entry.kind === 'income') ordinaryIncomeCents += entry.amountCents
-    else if (entry.kind === 'expense') expenseCents += entry.amountCents
+    else if (entry.kind === 'expense' || entry.kind === 'card_payment') expenseCents += entry.amountCents
     else adjustmentCents += entry.amountCents
   }
 
@@ -39,6 +39,7 @@ export function calculateEstimatedFreeMoney(
   accumulatedCents: bigint,
   pendingRecurringCents: bigint,
   savingsReservedCents: bigint,
+  creditCardDebtCents = 0n,
 ) {
-  return accumulatedCents - pendingRecurringCents - savingsReservedCents
+  return accumulatedCents - pendingRecurringCents - savingsReservedCents - creditCardDebtCents
 }

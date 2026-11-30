@@ -62,6 +62,7 @@ export function aggregateExpensesByCategory(
 }
 
 export function formatExpensePercentage(basisPoints: bigint) {
-  const roundedTenths = (basisPoints + 5n) / 10n
-  return `${roundedTenths / 10n}.${roundedTenths % 10n}%`
+  const absolute = basisPoints < 0n ? -basisPoints : basisPoints
+  const roundedTenths = (absolute + 5n) / 10n
+  return `${basisPoints < 0n ? '-' : ''}${roundedTenths / 10n}.${roundedTenths % 10n}%`
 }

@@ -32,9 +32,11 @@ export function calculateFreeMoney(
   monthValue: string,
   savingsAmount: string | number | null,
   validityEnabled = false,
+  additionalPaidExpenseIds: Iterable<string> = [],
 ): FreeMoneyResult {
   const [year, month] = monthValue.split('-').map(Number)
   const paidExpenseIds = new Set(payments.filter((payment) => payment.year === year && payment.month === month).map((payment) => payment.recurring_expense_id))
+  for (const expenseId of additionalPaidExpenseIds) paidExpenseIds.add(expenseId)
   let unknownRecurringCount = 0
   const pendingRecurringCents = recurringExpenses.reduce((total, expense) => {
     if (!expense.is_active || paidExpenseIds.has(expense.id)) return total

@@ -172,6 +172,8 @@ export function useRecurringExpenses(spaceId: string | null, monthValue: string)
       if (error) {
         const migrationMissing = /could not find the function|does not exist/i.test(error.message)
         if (migrationMissing) return 'La función de pagos aún no está aplicada en la base de datos.'
+        if (/already paid by credit card/i.test(error.message)) return 'Una obligación ya fue pagada con tarjeta en este período. Actualiza la lista antes de reintentar.'
+        if (/already paid for this period/i.test(error.message)) return 'Una obligación ya está pagada en este período. Actualiza la lista antes de reintentar.'
         const beforeStart = /start month|before the recurring expense start/i.test(error.message)
         if (beforeStart) return 'Uno de los pagos es anterior al mes de inicio de su obligación.'
         return 'No pudimos registrar los pagos. Revisa los importes, categorías y fechas e inténtalo nuevamente.'

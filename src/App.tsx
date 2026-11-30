@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import AuthScreen from './components/AuthScreen'
 import SpacesPanel from './components/SpacesPanel'
@@ -8,20 +8,25 @@ import RecurringExpensesPanel from './components/RecurringExpensesPanel'
 import MonthlySavingsPanel from './components/MonthlySavingsPanel'
 import AccumulatedBalancePanel from './components/AccumulatedBalancePanel'
 import ExpenseCategoryStats from './components/ExpenseCategoryStats'
+import CreditCardPanel from './components/CreditCardPanel'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import { clearSpacesSelection, useSpaces } from './hooks/useSpaces'
 import { useTransactions, type Category, type FinancialTransaction, type TransactionInput, type TransactionType } from './hooks/useTransactions'
-import { calculateBudgetProgress, formatPen, getLocalMonthValue, summarizeMonth } from './lib/financialSummary'
+import { calculateBudgetProgress, formatPen, getLocalMonthValue, summarizeMonth, toCents } from './lib/financialSummary'
 import { useBudget } from './hooks/useBudget'
 import { useRecurringExpenses } from './hooks/useRecurringExpenses'
 import { useMonthlySavings } from './hooks/useMonthlySavings'
 import { useFreeMoney } from './hooks/useFreeMoney'
 import { useAccumulatedBalance } from './hooks/useAccumulatedBalance'
+import { useCreditCard, type CreditCardConsumptionInput } from './hooks/useCreditCard'
+import { getCreditCardPaidRecurringExpenseIds, getCreditCardRecurringPaymentDetails, calculateCreditCardPosition } from './lib/creditCard'
+import { mergeMovements, type MovementItem } from './lib/movements'
+import { getMonthBounds } from './lib/reconciliation'
 import { getDatePreset, getLocalDateValue, getLocalYesterdayValue, getRecentCategoryIds, parsePositiveAmount } from './lib/transactionForm'
 import './App.css'
 
 type Section = 'inicio' | 'movimientos' | 'planificacion' | 'configuracion'
-type PlanningTab = 'presupuestos' | 'obligaciones' | 'ahorro'
+type PlanningTab = 'presupuestos' | 'obligaciones' | 'ahorro' | 'tarjeta'
 type MovementsView = 'activity' | 'statistics'
 type IconName = 'home' | 'movement' | 'chart' | 'settings' | 'plus' | 'arrow-up' | 'arrow-down' | 'food' | 'transport' | 'home-small' | 'more' | 'close' | 'calendar' | 'chevron'
 
@@ -117,6 +122,7 @@ function App() {
 
 function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { userId: string; userEmail: string; userDisplayName: string | null; onUserUpdated: (user: Session['user']) => void }) {
   const [section, setSection] = useState<Section>('inicio')
+  const [planningTab, setPlanningTab] = useState<PlanningTab>('presupuestos')
   const [formOpen, setFormOpen] = useState(false)
   const [transactionNotice, setTransactionNotice] = useState<string | null>(null)
   const [selectedMonth, setSelectedMonth] = useState(getLocalMonthValue)
@@ -126,16 +132,38 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
   const recurringExpenses = useRecurringExpenses(spaces.selectedSpace?.id ?? null, selectedMonth)
   const monthlySavings = useMonthlySavings(spaces.selectedSpace?.id ?? null, selectedMonth)
   const accumulatedBalance = useAccumulatedBalance(spaces.selectedSpace?.id ?? null, selectedMonth)
-  const monthlySummary = summarizeMonth(transactions.transactions, selectedMonth)
+  const creditCard = useCreditCard(spaces.selectedSpace?.id ?? null)
+  const movements = useMemo(() => mergeMovements(
+    transactions.transactions,
+    creditCard.enabled ? creditCard.entries : [],
+    transactions.categories,
+    spaces.selectedSpace?.id ?? null,
+  ), [creditCard.enabled, creditCard.entries, spaces.selectedSpace?.id, transactions.categories, transactions.transactions])
+  const monthlySummary = useMemo(() => summarizeMonth(movements, selectedMonth), [movements, selectedMonth])
+  const cardPaidExpenseIds = useMemo(() => {
+    if (!creditCard.enabled) return []
+    const [year, month] = selectedMonth.split('-').map(Number)
+    return [...getCreditCardPaidRecurringExpenseIds(creditCard.links, year, month)]
+  }, [creditCard.enabled, creditCard.links, selectedMonth])
   const freeMoney = useFreeMoney(
     monthlySummary,
     recurringExpenses.expenses,
     recurringExpenses.payments,
     monthlySavings.saving?.amount ?? null,
     selectedMonth,
-    [transactions, recurringExpenses, monthlySavings],
+    [transactions, recurringExpenses, monthlySavings, ...(creditCard.enabled ? [creditCard] : [])],
     recurringExpenses.validityEnabled,
+    cardPaidExpenseIds,
   )
+  const creditCardDebtCents = useMemo(() => creditCard.enabled && creditCard.card
+    ? calculateCreditCardPosition(creditCard.entries, getMonthBounds(selectedMonth).end).pendingDebtCents
+    : 0n, [creditCard.card, creditCard.enabled, creditCard.entries, selectedMonth])
+  const creditCardPayments = useMemo(() => creditCard.enabled
+    ? getCreditCardRecurringPaymentDetails(creditCard.entries, creditCard.links)
+    : [], [creditCard.enabled, creditCard.entries, creditCard.links])
+  const movementsLoading = transactions.isLoading || (creditCard.enabled && creditCard.isLoading)
+  const creditCardError = creditCard.enabled ? creditCard.error : null
+  const movementsError = transactions.error
 
   const closeForm = () => setFormOpen(false)
   const openForm = () => {
@@ -153,6 +181,16 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
     setTransactionNotice('Movimiento guardado correctamente.')
     return null
   }
+  const saveCreditCardConsumption = async (input: Omit<CreditCardConsumptionInput, 'recurring_expense_id'>) => {
+    const error = await creditCard.recordConsumptions([input])
+    if (error) return error
+    setTransactionNotice('Gasto con tarjeta registrado. Se sumó a la deuda TC sin salida inmediata de efectivo.')
+    return null
+  }
+  const refreshMovements = () => {
+    transactions.refresh()
+    if (creditCard.enabled) creditCard.refresh()
+  }
   const updateTransaction = async (id: string, values: Parameters<typeof transactions.updateTransaction>[1]) => {
     const error = await transactions.updateTransaction(id, values)
     if (!error) { budget.refresh(); accumulatedBalance.refresh() }
@@ -167,9 +205,23 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
     clearSpacesSelection(userId)
     if (supabase) await supabase.auth.signOut()
   }
+  const refreshAfterCreditCard = async () => {
+    const [transactionsSynced, recurringSynced, accumulatedSynced, cardSynced] = await Promise.all([
+      transactions.reload(),
+      recurringExpenses.reload(),
+      accumulatedBalance.reload(),
+      creditCard.enabled ? creditCard.reload() : Promise.resolve(true),
+    ])
+    return transactionsSynced && recurringSynced && accumulatedSynced && cardSynced
+  }
   const refreshAfterRecurringPayments = async () => {
-    const [transactionsSynced, recurringSynced, accumulatedSynced] = await Promise.all([transactions.reload(), recurringExpenses.reload(), accumulatedBalance.reload()])
-    return transactionsSynced && recurringSynced && accumulatedSynced
+    const [transactionsSynced, recurringSynced, accumulatedSynced, cardSynced] = await Promise.all([
+      transactions.reload(),
+      recurringExpenses.reload(),
+      accumulatedBalance.reload(),
+      creditCard.enabled ? creditCard.reload() : Promise.resolve(true),
+    ])
+    return transactionsSynced && recurringSynced && accumulatedSynced && cardSynced
   }
   const navigate = (nextSection: Section) => {
     setSection(nextSection)
@@ -178,7 +230,12 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
       recurringExpenses.refresh()
       monthlySavings.refresh()
       accumulatedBalance.refresh()
+      if (creditCard.enabled) creditCard.refresh()
     }
+  }
+  const openCreditCard = () => {
+    setPlanningTab('tarjeta')
+    navigate('planificacion')
   }
 
   return (
@@ -190,12 +247,84 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
       </aside>
 
       <main className="main-content">
-        {section === 'inicio' ? <Home userFirstName={userDisplayName?.split(/\s+/)[0] ?? null} spaces={spaces} transactions={transactions} budget={budget} summary={monthlySummary} freeMoney={freeMoney} accumulated={accumulatedBalance} userId={userId} month={selectedMonth} onMonthChange={setSelectedMonth} notice={transactionNotice} onUpdate={updateTransaction} onDelete={deleteTransaction} onOpenForm={openForm} onOpenPlanning={() => navigate('planificacion')} onOpenMovements={() => navigate('movimientos')} onRetryFinancialData={() => { transactions.refresh(); recurringExpenses.refresh(); monthlySavings.refresh(); accumulatedBalance.refresh() }} /> : section === 'movimientos' ? <MovementsSection transactions={transactions} spaceId={spaces.selectedSpace?.id ?? null} userId={userId} month={selectedMonth} onMonthChange={setSelectedMonth} notice={transactionNotice} onUpdate={updateTransaction} onDelete={deleteTransaction} onOpenForm={openForm} /> : section === 'planificacion' ? <PlanningSection transactions={transactions} budget={budget} recurringExpenses={recurringExpenses} monthlySavings={monthlySavings} month={selectedMonth} spaceName={spaces.selectedSpace?.name ?? null} onMonthChange={setSelectedMonth} onPaymentsRecorded={refreshAfterRecurringPayments} /> : section === 'configuracion' ? <SpacesPanel userId={userId} userEmail={userEmail} displayName={userDisplayName} spaces={spaces.spaces} selectedSpace={spaces.selectedSpace} isLoading={spaces.isLoading} error={spaces.error} onRetry={spaces.retry} onSelectSpace={spaces.selectSpace} onUserUpdated={onUserUpdated} onSignOut={signOut} /> : <EmptySection section={section} onOpenForm={openForm} onSignOut={signOut} />}
+        {section === 'inicio' ? <Home
+          userFirstName={userDisplayName?.split(/\s+/)[0] ?? null}
+          spaces={spaces}
+          transactions={transactions}
+          budget={budget}
+          summary={monthlySummary}
+          freeMoney={freeMoney}
+          accumulated={accumulatedBalance}
+          userId={userId}
+          month={selectedMonth}
+          onMonthChange={setSelectedMonth}
+          notice={transactionNotice}
+          onUpdate={updateTransaction}
+          onDelete={deleteTransaction}
+          onOpenForm={openForm}
+          onOpenPlanning={() => navigate('planificacion')}
+          onOpenMovements={() => navigate('movimientos')}
+          onRetryFinancialData={() => { transactions.refresh(); recurringExpenses.refresh(); monthlySavings.refresh(); accumulatedBalance.refresh(); if (creditCard.enabled) creditCard.refresh() }}
+          movements={movements}
+          movementsLoading={movementsLoading}
+          movementsError={movementsError}
+          onRetryMovements={refreshMovements}
+          creditCardError={creditCardError}
+          onRetryCreditCard={creditCard.refresh}
+          creditCardEnabled={creditCard.enabled}
+          creditCardDebtCents={creditCardDebtCents}
+          onOpenCreditCard={openCreditCard}
+        /> : section === 'movimientos' ? <MovementsSection
+          movements={movements}
+          categories={transactions.categories}
+          movementsLoading={movementsLoading}
+          movementsError={movementsError}
+          onRetryMovements={refreshMovements}
+          creditCardError={creditCardError}
+          onRetryCreditCard={creditCard.refresh}
+          spaceId={spaces.selectedSpace?.id ?? null}
+          userId={userId}
+          month={selectedMonth}
+          onMonthChange={setSelectedMonth}
+          notice={transactionNotice}
+          onUpdate={updateTransaction}
+          onDelete={deleteTransaction}
+          onOpenForm={openForm}
+        /> : section === 'planificacion' ? <PlanningSection
+          transactions={transactions}
+          movements={movements}
+          budget={budget}
+          recurringExpenses={recurringExpenses}
+          monthlySavings={monthlySavings}
+          creditCard={creditCard}
+          creditCardPayments={creditCardPayments}
+          month={selectedMonth}
+          spaceName={spaces.selectedSpace?.name ?? null}
+          spaceId={spaces.selectedSpace?.id ?? null}
+          currentUserId={userId}
+          activeTab={planningTab}
+          onTabChange={setPlanningTab}
+          onMonthChange={setSelectedMonth}
+          onPaymentsRecorded={refreshAfterRecurringPayments}
+          onCreditCardChanged={refreshAfterCreditCard}
+        /> : section === 'configuracion' ? <SpacesPanel userId={userId} userEmail={userEmail} displayName={userDisplayName} spaces={spaces.spaces} selectedSpace={spaces.selectedSpace} isLoading={spaces.isLoading} error={spaces.error} onRetry={spaces.retry} onSelectSpace={spaces.selectSpace} onUserUpdated={onUserUpdated} onSignOut={signOut} /> : <EmptySection section={section} onOpenForm={openForm} onSignOut={signOut} />}
       </main>
 
       {section === 'inicio' && !formOpen && <button className="floating-add" onClick={openForm} aria-label="Registrar movimiento"><Icon name="plus" size={25} /></button>}
       <nav className="bottom-nav" aria-label="Navegación móvil">{navItems.map((item) => <NavButton key={item.id} item={item} active={section === item.id} onClick={() => navigate(item.id)} />)}</nav>
-      {formOpen && spaces.selectedSpace && <MovementForm spaceName={spaces.selectedSpace.name} categories={transactions.categories} recentTransactions={transactions.transactions} onClose={closeForm} onSubmit={saveTransaction} />}
+      {formOpen && spaces.selectedSpace && <MovementForm
+        spaceName={spaces.selectedSpace.name}
+        categories={transactions.categories}
+        recentTransactions={transactions.transactions}
+        creditCardEnabled={creditCard.enabled}
+        creditCardName={creditCard.card?.name ?? null}
+        hasCreditCard={Boolean(creditCard.card)}
+        creditCardLoading={creditCard.enabled && creditCard.isLoading}
+        creditCardError={creditCardError}
+        onClose={closeForm}
+        onSubmit={saveTransaction}
+        onSubmitCard={saveCreditCardConsumption}
+      />}
     </div>
   )
 }
@@ -204,44 +333,51 @@ function NavButton({ item, active, onClick }: { item: { id: Section; label: stri
   return <button className={`nav-button ${active ? 'active' : ''}`} onClick={onClick}><Icon name={item.icon} /><span>{item.label}</span></button>
 }
 
-function Home({ userFirstName, spaces, transactions, budget, summary, freeMoney, accumulated, userId, month, onMonthChange, notice, onUpdate, onDelete, onOpenForm, onOpenPlanning, onOpenMovements, onRetryFinancialData }: { userFirstName: string | null; spaces: ReturnType<typeof useSpaces>; transactions: ReturnType<typeof useTransactions>; budget: ReturnType<typeof useBudget>; summary: ReturnType<typeof summarizeMonth>; freeMoney: ReturnType<typeof useFreeMoney>; accumulated: ReturnType<typeof useAccumulatedBalance>; userId: string; month: string; onMonthChange: (month: string) => void; notice: string | null; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction']; onOpenForm: () => void; onOpenPlanning: () => void; onOpenMovements: () => void; onRetryFinancialData: () => void }) {
+function Home({ userFirstName, spaces, transactions, budget, summary, freeMoney, accumulated, userId, month, onMonthChange, notice, onUpdate, onDelete, onOpenForm, onOpenPlanning, onOpenMovements, onRetryFinancialData, movements, movementsLoading, movementsError, onRetryMovements, creditCardError, onRetryCreditCard, creditCardEnabled, creditCardDebtCents, onOpenCreditCard }: { userFirstName: string | null; spaces: ReturnType<typeof useSpaces>; transactions: ReturnType<typeof useTransactions>; budget: ReturnType<typeof useBudget>; summary: ReturnType<typeof summarizeMonth>; freeMoney: ReturnType<typeof useFreeMoney>; accumulated: ReturnType<typeof useAccumulatedBalance>; userId: string; month: string; onMonthChange: (month: string) => void; notice: string | null; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction']; onOpenForm: () => void; onOpenPlanning: () => void; onOpenMovements: () => void; onRetryFinancialData: () => void; movements: MovementItem[]; movementsLoading: boolean; movementsError: string | null; onRetryMovements: () => void; creditCardError: string | null; onRetryCreditCard: () => void; creditCardEnabled: boolean; creditCardDebtCents: bigint; onOpenCreditCard: () => void }) {
   const budgetProgress = budget.budget ? calculateBudgetProgress(budget.budget.amount, summary.expenseCents) : null
   return <>
     <header className="page-header"><div><p className="eyebrow">RESUMEN FINANCIERO</p><h1>{userFirstName ? `Hola, ${userFirstName}` : '¡Hola'} <span>👋</span></h1></div><div className="header-selectors"><MonthSelector month={month} onChange={onMonthChange} /><SpaceSelector spaces={spaces} /></div></header>
-    <AccumulatedBalancePanel accumulated={accumulated} freeMoney={freeMoney} summary={summary} month={month} currentUserId={userId} onOpenMovement={onOpenForm} onRetry={onRetryFinancialData} />
-    <section className="home-planning"><div className="home-section-heading"><div><p className="eyebrow">PLAN DEL MES</p><h2>Planificación</h2></div><button className="text-button" onClick={onOpenPlanning}>Ver planificación</button></div><div className="home-planning-grid"><div><span>Presupuesto</span><b className={budgetProgress?.remainingCents !== undefined && budgetProgress.remainingCents < 0n ? 'negative' : ''}>{budget.isLoading || transactions.isLoading ? 'Cargando…' : budget.error ? 'No disponible' : !budgetProgress ? 'Sin configurar' : budgetProgress.remainingCents < 0n ? `${formatPen(budgetProgress.exceededCents)} excedido` : `${formatPen(budgetProgress.remainingCents)} disponible`}</b></div><div><span>Obligaciones pendientes</span><b>{freeMoney.result ? formatPen(freeMoney.result.pendingRecurringCents) : '—'}</b></div><div><span>Ahorro reservado</span><b>{freeMoney.result ? formatPen(freeMoney.result.savingsReservedCents) : '—'}</b></div></div></section>
-    <section className="section-block home-movements"><div className="home-section-heading"><div><p className="eyebrow">ACTIVIDAD DEL MES</p><h2>Movimientos recientes</h2></div><button className="text-button" onClick={onOpenMovements}>Ver todos</button></div><TransactionContent transactions={transactions} userId={userId} month={month} limit={3} editable={false} onUpdate={onUpdate} onDelete={onDelete} />{notice && <p className="transaction-state success" role="status">{notice}</p>}</section>
+    <AccumulatedBalancePanel accumulated={accumulated} freeMoney={freeMoney} summary={summary} month={month} currentUserId={userId} onOpenMovement={onOpenForm} onRetry={onRetryFinancialData} creditCardEnabled={creditCardEnabled} creditCardDebtCents={creditCardDebtCents} onOpenCreditCard={onOpenCreditCard} />
+    <section className="home-planning"><div className="home-section-heading"><div><p className="eyebrow">PLAN DEL MES</p><h2>Planificación</h2></div><button className="text-button" onClick={onOpenPlanning}>Ver planificación</button></div><div className="home-planning-grid"><div><span>Presupuesto</span><b className={budgetProgress?.remainingCents !== undefined && budgetProgress.remainingCents < 0n ? 'negative' : ''}>{budget.isLoading || movementsLoading ? 'Cargando…' : budget.error || creditCardError ? 'No disponible' : !budgetProgress ? 'Sin configurar' : budgetProgress.remainingCents < 0n ? `${formatPen(budgetProgress.exceededCents)} excedido` : `${formatPen(budgetProgress.remainingCents)} disponible`}</b></div><div><span>Obligaciones pendientes</span><b>{freeMoney.result ? formatPen(freeMoney.result.pendingRecurringCents) : '—'}</b></div><div><span>Ahorro reservado</span><b>{freeMoney.result ? formatPen(freeMoney.result.savingsReservedCents) : '—'}</b></div></div></section>
+    <section className="section-block home-movements"><div className="home-section-heading"><div><p className="eyebrow">ACTIVIDAD DEL MES</p><h2>Movimientos recientes</h2></div><button className="text-button" onClick={onOpenMovements}>Ver todos</button></div>{creditCardError && <p className="transaction-state error" role="alert">{creditCardError} <button onClick={onRetryCreditCard}>Reintentar</button></p>}<TransactionContent movements={movements} categories={transactions.categories} isLoading={movementsLoading} error={movementsError} onRetry={onRetryMovements} userId={userId} month={month} limit={3} editable={false} onUpdate={onUpdate} onDelete={onDelete} />{notice && <p className="transaction-state success" role="status">{notice}</p>}</section>
   </>
 }
 
-function PlanningSection({ transactions, budget, recurringExpenses, monthlySavings, month, spaceName, onMonthChange, onPaymentsRecorded }: { transactions: ReturnType<typeof useTransactions>; budget: ReturnType<typeof useBudget>; recurringExpenses: ReturnType<typeof useRecurringExpenses>; monthlySavings: ReturnType<typeof useMonthlySavings>; month: string; spaceName: string | null; onMonthChange: (month: string) => void; onPaymentsRecorded: () => Promise<boolean> }) {
-  const [activeTab, setActiveTab] = useState<PlanningTab>('presupuestos')
-  const summary = summarizeMonth(transactions.transactions, month)
+function PlanningSection({ transactions, movements, budget, recurringExpenses, monthlySavings, creditCard, creditCardPayments, month, spaceName, spaceId, currentUserId, activeTab, onTabChange, onMonthChange, onPaymentsRecorded, onCreditCardChanged }: { transactions: ReturnType<typeof useTransactions>; movements: MovementItem[]; budget: ReturnType<typeof useBudget>; recurringExpenses: ReturnType<typeof useRecurringExpenses>; monthlySavings: ReturnType<typeof useMonthlySavings>; creditCard: ReturnType<typeof useCreditCard>; creditCardPayments: ReturnType<typeof getCreditCardRecurringPaymentDetails>; month: string; spaceName: string | null; spaceId: string | null; currentUserId: string; activeTab: PlanningTab; onTabChange: (tab: PlanningTab) => void; onMonthChange: (month: string) => void; onPaymentsRecorded: () => Promise<boolean>; onCreditCardChanged: () => Promise<boolean> }) {
+  const visibleActiveTab = activeTab === 'tarjeta' && !creditCard.enabled ? 'presupuestos' : activeTab
+  const summary = summarizeMonth(movements, month)
   const budgetProgress = budget.budget ? calculateBudgetProgress(budget.budget.amount, summary.expenseCents) : null
+  const financialLoading = transactions.isLoading || (creditCard.enabled && creditCard.isLoading)
+  const cardError = creditCard.enabled ? creditCard.error : null
   const tabs: Array<{ id: PlanningTab; label: string }> = [
     { id: 'presupuestos', label: 'Presupuestos' },
     { id: 'obligaciones', label: 'Obligaciones' },
     { id: 'ahorro', label: 'Ahorro' },
+    ...(creditCard.enabled ? [{ id: 'tarjeta' as const, label: 'Tarjeta' }] : []),
   ]
 
   return <section className="movements-page planning-page">
     <div className="section-heading planning-heading"><div><p className="eyebrow">PLANIFICACIÓN</p><h1>Planificación mensual</h1></div><MonthSelector month={month} onChange={onMonthChange} /></div>
     <div className="planning-tabs" role="tablist" aria-label="Secciones de planificación">
-      {tabs.map((tab) => <button key={tab.id} id={`planning-tab-${tab.id}`} type="button" role="tab" aria-selected={activeTab === tab.id} aria-controls={`planning-panel-${tab.id}`} className={activeTab === tab.id ? 'active' : ''} onClick={() => setActiveTab(tab.id)}>{tab.label}</button>)}
+      {tabs.map((tab) => <button key={tab.id} id={`planning-tab-${tab.id}`} type="button" role="tab" aria-selected={visibleActiveTab === tab.id} aria-controls={`planning-panel-${tab.id}`} className={visibleActiveTab === tab.id ? 'active' : ''} onClick={() => onTabChange(tab.id)}>{tab.label}</button>)}
     </div>
 
-    <div id="planning-panel-presupuestos" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-presupuestos" hidden={activeTab !== 'presupuestos'}>
+    <div id="planning-panel-presupuestos" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-presupuestos" hidden={visibleActiveTab !== 'presupuestos'}>
       <div className="planning-panel-heading"><h2>Presupuesto global</h2><p>Límite mensual del espacio, comparado con tus gastos reales.</p></div>
-      <BudgetPanel compact budgetAmount={budget.budget?.amount ?? null} progress={budgetProgress} isLoading={budget.isLoading || transactions.isLoading} error={budget.error} onRetry={budget.refresh} onSave={budget.saveBudget} onDelete={budget.deleteBudget} />
+      <BudgetPanel compact budgetAmount={budget.budget?.amount ?? null} progress={budgetProgress} isLoading={budget.isLoading || financialLoading} error={budget.error ?? cardError} onRetry={() => { budget.refresh(); if (creditCard.enabled) creditCard.refresh() }} onSave={budget.saveBudget} onDelete={budget.deleteBudget} />
     </div>
 
-    <div id="planning-panel-obligaciones" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-obligaciones" hidden={activeTab !== 'obligaciones'}>
-      <RecurringExpensesPanel key={month} isActiveView={activeTab === 'obligaciones'} validityEnabled={recurringExpenses.validityEnabled} monthlyAmountsEnabled={recurringExpenses.monthlyAmountsEnabled} spaceName={spaceName} expenses={recurringExpenses.expenses} payments={recurringExpenses.payments} transactions={transactions.transactions} categories={transactions.categories} month={month} isLoading={recurringExpenses.isLoading || transactions.isLoading} error={recurringExpenses.error} isRecordingPayments={recurringExpenses.isRecordingPayments} onRetry={recurringExpenses.refresh} onCreate={recurringExpenses.createExpense} onUpdate={recurringExpenses.updateExpense} onSaveMonthlyAmount={recurringExpenses.saveMonthlyAmount} onLink={recurringExpenses.linkPayment} onUnlink={recurringExpenses.unlinkPayment} onRecordPayments={recurringExpenses.recordPayments} onPaymentsRecorded={onPaymentsRecorded} />
+    <div id="planning-panel-obligaciones" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-obligaciones" hidden={visibleActiveTab !== 'obligaciones'}>
+      <RecurringExpensesPanel key={`${spaceId ?? ''}:${month}`} isActiveView={visibleActiveTab === 'obligaciones'} validityEnabled={recurringExpenses.validityEnabled} monthlyAmountsEnabled={recurringExpenses.monthlyAmountsEnabled} spaceName={spaceName} expenses={recurringExpenses.expenses} payments={recurringExpenses.payments} transactions={transactions.transactions} categories={transactions.categories} month={month} isLoading={recurringExpenses.isLoading || financialLoading} error={recurringExpenses.error ?? cardError} isRecordingPayments={recurringExpenses.isRecordingPayments} creditCardEnabled={creditCard.enabled} hasCreditCard={Boolean(creditCard.card)} creditCardPayments={creditCardPayments} onRetry={() => { recurringExpenses.refresh(); if (creditCard.enabled) creditCard.refresh() }} onCreate={recurringExpenses.createExpense} onUpdate={recurringExpenses.updateExpense} onSaveMonthlyAmount={recurringExpenses.saveMonthlyAmount} onLink={recurringExpenses.linkPayment} onUnlink={recurringExpenses.unlinkPayment} onRecordPayments={recurringExpenses.recordPayments} onRecordCardPayments={creditCard.recordConsumptions} onCheckCardPaidExpenses={creditCard.checkCardPaidExpenses} onPaymentsRecorded={onPaymentsRecorded} />
     </div>
 
-    <div id="planning-panel-ahorro" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-ahorro" hidden={activeTab !== 'ahorro'}>
+    <div id="planning-panel-ahorro" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-ahorro" hidden={visibleActiveTab !== 'ahorro'}>
       <MonthlySavingsPanel amount={monthlySavings.saving?.amount ?? null} isLoading={monthlySavings.isLoading} error={monthlySavings.error} onRetry={monthlySavings.refresh} onSave={monthlySavings.saveSaving} onDelete={monthlySavings.deleteSaving} />
     </div>
+
+    {creditCard.enabled && <div id="planning-panel-tarjeta" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-tarjeta" hidden={visibleActiveTab !== 'tarjeta'}>
+      <CreditCardPanel key={spaceId ?? ''} creditCard={creditCard} categories={transactions.categories} recurringExpenses={recurringExpenses.expenses} month={month} currentUserId={currentUserId} onChanged={onCreditCardChanged} />
+    </div>}
   </section>
 }
 
@@ -249,17 +385,17 @@ function MonthSelector({ month, onChange }: { month: string; onChange: (month: s
   return <label className="month-select"><span className="sr-only">Mes del resumen</span><span className="month-select-compact" aria-hidden="true">{formatCompactMonth(month)}</span><input type="month" value={month} onChange={(event) => onChange(event.target.value)} /></label>
 }
 
-function MovementsSection({ transactions, spaceId, userId, month, onMonthChange, notice, onUpdate, onDelete, onOpenForm }: { transactions: ReturnType<typeof useTransactions>; spaceId: string | null; userId: string; month: string; onMonthChange: (month: string) => void; notice: string | null; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction']; onOpenForm: () => void }) {
+function MovementsSection({ movements, categories, movementsLoading, movementsError, onRetryMovements, creditCardError, onRetryCreditCard, spaceId, userId, month, onMonthChange, notice, onUpdate, onDelete, onOpenForm }: { movements: MovementItem[]; categories: Category[]; movementsLoading: boolean; movementsError: string | null; onRetryMovements: () => void; creditCardError: string | null; onRetryCreditCard: () => void; spaceId: string | null; userId: string; month: string; onMonthChange: (month: string) => void; notice: string | null; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction']; onOpenForm: () => void }) {
   const [view, setView] = useState<MovementsView>('activity')
-  return <section className="movements-page"><div className="section-heading"><div><p className="eyebrow">DATOS REALES DEL ESPACIO</p><h1>Movimientos</h1></div><div className="movements-actions"><MonthSelector month={month} onChange={onMonthChange} /><button className="new-movement compact" onClick={onOpenForm}><Icon name="plus" size={17} /> Registrar</button></div></div><div className="movement-view-tabs" role="tablist" aria-label="Vistas de movimientos"><button id="movements-tab-activity" type="button" role="tab" aria-selected={view === 'activity'} aria-controls="movements-panel-activity" className={view === 'activity' ? 'active' : ''} onClick={() => setView('activity')}>Actividad</button><button id="movements-tab-statistics" type="button" role="tab" aria-selected={view === 'statistics'} aria-controls="movements-panel-statistics" className={view === 'statistics' ? 'active' : ''} onClick={() => setView('statistics')}>Estadísticas</button></div>{view === 'activity' ? <div id="movements-panel-activity" role="tabpanel" aria-labelledby="movements-tab-activity">{notice && <p className="transaction-state success" role="status">{notice}</p>}<TransactionContent transactions={transactions} userId={userId} month={month} editable onUpdate={onUpdate} onDelete={onDelete} /></div> : <div id="movements-panel-statistics" role="tabpanel" aria-labelledby="movements-tab-statistics"><ExpenseCategoryStats key={`${spaceId ?? ''}:${month}`} transactions={transactions} spaceId={spaceId} month={month} currentUserId={userId} onUpdate={onUpdate} onDelete={onDelete} /></div>}</section>
+  return <section className="movements-page"><div className="section-heading"><div><p className="eyebrow">DATOS REALES DEL ESPACIO</p><h1>Movimientos</h1></div><div className="movements-actions"><MonthSelector month={month} onChange={onMonthChange} /><button className="new-movement compact" onClick={onOpenForm}><Icon name="plus" size={17} /> Registrar</button></div></div><div className="movement-view-tabs" role="tablist" aria-label="Vistas de movimientos"><button id="movements-tab-activity" type="button" role="tab" aria-selected={view === 'activity'} aria-controls="movements-panel-activity" className={view === 'activity' ? 'active' : ''} onClick={() => setView('activity')}>Actividad</button><button id="movements-tab-statistics" type="button" role="tab" aria-selected={view === 'statistics'} aria-controls="movements-panel-statistics" className={view === 'statistics' ? 'active' : ''} onClick={() => setView('statistics')}>Estadísticas</button></div>{creditCardError && <p className="transaction-state error" role="alert">{creditCardError} <button onClick={onRetryCreditCard}>Reintentar</button></p>}{view === 'activity' ? <div id="movements-panel-activity" role="tabpanel" aria-labelledby="movements-tab-activity">{notice && <p className="transaction-state success" role="status">{notice}</p>}<TransactionContent movements={movements} categories={categories} isLoading={movementsLoading} error={movementsError} onRetry={onRetryMovements} userId={userId} month={month} editable onUpdate={onUpdate} onDelete={onDelete} /></div> : <div id="movements-panel-statistics" role="tabpanel" aria-labelledby="movements-tab-statistics"><ExpenseCategoryStats key={`${spaceId ?? ''}:${month}`} movements={movements} categories={categories} isLoading={movementsLoading} error={movementsError} onRetry={onRetryMovements} spaceId={spaceId} month={month} currentUserId={userId} onUpdate={onUpdate} onDelete={onDelete} /></div>}</section>
 }
 
-function TransactionContent({ transactions, userId, month, limit, editable, onUpdate, onDelete }: { transactions: ReturnType<typeof useTransactions>; userId: string; month: string; limit?: number; editable: boolean; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction'] }) {
-  if (transactions.isLoading) return <p className="transaction-state">Cargando movimientos…</p>
-  if (transactions.error) return <p className="transaction-state error">{transactions.error} <button onClick={transactions.refresh}>Reintentar</button></p>
-  const periodTransactions = transactions.transactions.filter((transaction) => transaction.occurred_on.startsWith(month))
+function TransactionContent({ movements, categories, isLoading, error, onRetry, userId, month, limit, editable, onUpdate, onDelete }: { movements: MovementItem[]; categories: Category[]; isLoading: boolean; error: string | null; onRetry: () => void; userId: string; month: string; limit?: number; editable: boolean; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction'] }) {
+  if (isLoading) return <p className="transaction-state">Cargando movimientos…</p>
+  if (error) return <p className="transaction-state error">{error} <button onClick={onRetry}>Reintentar</button></p>
+  const periodTransactions = movements.filter((transaction) => transaction.occurred_on.startsWith(month))
   if (periodTransactions.length === 0) return <p className="transaction-state empty">No hay movimientos en {formatCompactMonth(month)}.</p>
-  return <TransactionsList transactions={limit ? periodTransactions.slice(0, limit) : periodTransactions} categories={transactions.categories} currentUserId={userId} editable={editable} onUpdate={onUpdate} onDelete={onDelete} />
+  return <TransactionsList transactions={limit ? periodTransactions.slice(0, limit) : periodTransactions} categories={categories} currentUserId={userId} editable={editable} onUpdate={onUpdate} onDelete={onDelete} />
 }
 
 function SpaceSelector({ spaces }: { spaces: ReturnType<typeof useSpaces> }) {
@@ -279,8 +415,9 @@ function EmptySection({ section, onOpenForm, onSignOut }: { section: Section; on
   return <section className="empty-page"><p className="eyebrow">PRÓXIMAMENTE</p><h1>{content[0]}</h1><div className="empty-illustration"><Icon name={section === 'movimientos' ? 'movement' : section === 'planificacion' ? 'chart' : 'settings'} size={34} /></div><h2>Aún no hay nada por aquí</h2><p>{content[1]}</p>{section === 'movimientos' && <button className="new-movement" onClick={onOpenForm}><Icon name="plus" size={19} /> Registrar movimiento</button>}{section === 'configuracion' && <button className="new-movement" onClick={onSignOut}>Cerrar sesión</button>}</section>
 }
 
-function MovementForm({ spaceName, categories, recentTransactions, onClose, onSubmit }: { spaceName: string; categories: Category[]; recentTransactions: FinancialTransaction[]; onClose: () => void; onSubmit: (input: TransactionInput) => Promise<string | null> }) {
+function MovementForm({ spaceName, categories, recentTransactions, creditCardEnabled, creditCardName, hasCreditCard, creditCardLoading, creditCardError, onClose, onSubmit, onSubmitCard }: { spaceName: string; categories: Category[]; recentTransactions: FinancialTransaction[]; creditCardEnabled: boolean; creditCardName: string | null; hasCreditCard: boolean; creditCardLoading: boolean; creditCardError: string | null; onClose: () => void; onSubmit: (input: TransactionInput) => Promise<string | null>; onSubmitCard: (input: Omit<CreditCardConsumptionInput, 'recurring_expense_id'>) => Promise<string | null> }) {
   const [transactionType, setTransactionType] = useState<TransactionType>('expense')
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'credit_card'>('cash')
   const [categoryId, setCategoryId] = useState('')
   const [amount, setAmount] = useState('')
   const [today] = useState(getLocalDateValue)
@@ -298,6 +435,7 @@ function MovementForm({ spaceName, categories, recentTransactions, onClose, onSu
     .map((id) => availableCategories.find((category) => category.id === id))
     .filter((category): category is Category => Boolean(category))
   const datePreset = getDatePreset(date, today, yesterday)
+  const usingCreditCard = creditCardEnabled && transactionType === 'expense' && paymentMethod === 'credit_card'
 
   useEffect(() => {
     document.body.classList.add('movement-dialog-open')
@@ -306,6 +444,7 @@ function MovementForm({ spaceName, categories, recentTransactions, onClose, onSu
 
   const selectType = (type: TransactionType) => {
     setTransactionType(type)
+    setPaymentMethod('cash')
     setCategoryId('')
     setError(null)
   }
@@ -326,20 +465,32 @@ function MovementForm({ spaceName, categories, recentTransactions, onClose, onSu
       setError('Selecciona una fecha válida para el movimiento.')
       return
     }
+    if (usingCreditCard && !hasCreditCard) {
+      setError('Configura tu tarjeta en Planificación → Tarjeta antes de registrar un gasto con TC.')
+      return
+    }
 
     submitRef.current = true
     setIsSaving(true)
     setError(null)
     let result: string | null
     try {
-      result = await onSubmit({
-        transaction_type: transactionType,
-        amount: numericAmount,
-        category_id: categoryId,
-        description: description.trim() || null,
-        occurred_on: date,
-        idempotency_key: idempotencyKey,
-      })
+      result = usingCreditCard
+        ? await onSubmitCard({
+          amount_cents: toCents(amount.trim().replace(',', '.')).toString(),
+          category_id: categoryId,
+          description: description.trim() || null,
+          occurred_on: date,
+          idempotency_key: idempotencyKey,
+        })
+        : await onSubmit({
+          transaction_type: transactionType,
+          amount: numericAmount,
+          category_id: categoryId,
+          description: description.trim() || null,
+          occurred_on: date,
+          idempotency_key: idempotencyKey,
+        })
     } catch {
       result = 'No pudimos guardar el movimiento. Revisa la conexión e inténtalo nuevamente.'
     } finally {
@@ -368,6 +519,19 @@ function MovementForm({ spaceName, categories, recentTransactions, onClose, onSu
               <button type="button" className={transactionType === 'expense' ? 'selected' : ''} onClick={() => selectType('expense')} disabled={isSaving}>Gasto</button>
               <button type="button" className={transactionType === 'income' ? 'selected' : ''} onClick={() => selectType('income')} disabled={isSaving}>Ingreso</button>
             </div>
+            {creditCardEnabled && transactionType === 'expense' && (
+              <fieldset className="payment-method-fieldset">
+                <legend>Medio de pago</legend>
+                <div className="payment-method-toggle" role="group" aria-label="Medio de pago del gasto">
+                  <button type="button" aria-pressed={paymentMethod === 'cash'} className={paymentMethod === 'cash' ? 'selected' : ''} onClick={() => { setPaymentMethod('cash'); setError(null) }} disabled={isSaving}>Efectivo/débito</button>
+                  <button type="button" aria-pressed={paymentMethod === 'credit_card'} className={paymentMethod === 'credit_card' ? 'selected' : ''} onClick={() => { setPaymentMethod('credit_card'); setError(null) }} disabled={isSaving || !hasCreditCard}>Tarjeta de crédito</button>
+                </div>
+                {usingCreditCard && <small>{creditCardName ? `Se registrará en ${creditCardName}. ` : ''}Se sumará a la deuda TC sin salida inmediata de efectivo.</small>}
+                {!hasCreditCard && creditCardLoading && <small>Cargando tarjeta de crédito…</small>}
+                {!hasCreditCard && !creditCardLoading && creditCardError && <small>{creditCardError}</small>}
+                {!hasCreditCard && !creditCardLoading && !creditCardError && <small>Configura tu tarjeta en Planificación → Tarjeta para usarla aquí.</small>}
+              </fieldset>
+            )}
             <label className="amount-field compact-amount">Importe <div><span>S/</span><input value={amount} onChange={(event) => { setAmount(event.target.value); setError(null) }} inputMode="decimal" placeholder="0.00" autoFocus disabled={isSaving} /></div></label>
 
             <fieldset className="category-fieldset"><legend>Categoría</legend>

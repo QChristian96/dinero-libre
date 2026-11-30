@@ -861,3 +861,115 @@ body.recurring-review-open .floating-add { visibility: hidden; pointer-events: n
   .monthly-amount-form footer { flex-wrap: wrap; }
   .monthly-amount-form footer button { flex: 1 1 105px; }
 }
+
+/* Tarjeta de crédito MVP. */
+.planning-tabs { display: flex; }
+.planning-tabs button { flex: 1 1 0; }
+.credit-card-panel { display: grid; gap: 12px; margin-top: 6px; }
+.credit-card-hero { position: relative; overflow: hidden; padding: 20px; border-radius: 18px; color: #fff; background: linear-gradient(135deg, #1f5a46, #2f7a5e 55%, #246b52); box-shadow: 0 14px 30px #1f5a4626; }
+.credit-card-hero::after { position: absolute; right: -36px; bottom: -62px; width: 180px; height: 180px; border: 1px solid #ffffff26; border-radius: 50%; content: ""; }
+.credit-card-hero-head { position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.credit-card-hero .eyebrow { margin-bottom: 3px; color: #c7e4d5; }
+.credit-card-hero h2 { margin: 0; color: #fff; font-size: 18px; }
+.credit-card-hero > strong { position: relative; z-index: 1; display: block; margin-top: 18px; font-size: 32px; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.credit-card-hero > small { position: relative; z-index: 1; display: block; margin-top: 3px; color: #d1e7db; font-size: 11px; }
+.credit-card-hero > p { position: relative; z-index: 1; max-width: 38ch; margin: 10px 0 0; color: #d7ebe0; font-size: 11px; line-height: 1.45; }
+.credit-card-badge { display: grid; place-items: center; min-width: 34px; min-height: 28px; padding: 4px 8px; border: 1px solid #ffffff42; border-radius: 8px; color: #fff; background: #ffffff14; font-size: 11px; font-weight: 900; letter-spacing: .04em; }
+.credit-card-hero-actions { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.credit-card-hero-actions button { min-height: 40px; border: 1px solid #ffffff40; border-radius: 9px; padding: 8px 12px; color: #fff; background: #ffffff14; font-size: 11px; font-weight: 800; }
+.credit-card-hero-actions button.primary { border-color: #fff; color: #215e49; background: #fff; }
+.credit-card-hero-actions button:disabled { cursor: not-allowed; opacity: .55; }
+.credit-card-quick-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.credit-card-quick-stats > span { display: grid; gap: 3px; min-width: 0; padding: 11px 12px; border: 1px solid #e1e8e3; border-radius: 11px; background: #fff; }
+.credit-card-quick-stats small { color: #718078; font-size: 10px; }
+.credit-card-quick-stats b { color: #294d40; font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.credit-card-entry-list { display: grid; gap: 8px; }
+.credit-card-entry { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 12px; border: 1px solid #e1e8e3; border-radius: 11px; background: #fff; }
+.credit-card-entry-main { min-width: 0; }
+.credit-card-entry-main strong, .credit-card-entry-main span, .credit-card-entry-main small { display: block; }
+.credit-card-entry-main strong { font-size: 12px; overflow-wrap: anywhere; }
+.credit-card-entry-main span { margin-top: 3px; color: #718078; font-size: 10px; overflow-wrap: anywhere; }
+.credit-card-entry-main small { margin-top: 3px; color: #8a9691; font-size: 9px; }
+.credit-card-entry-value { display: grid; flex: 0 0 auto; justify-items: end; gap: 5px; max-width: 46%; text-align: right; }
+.credit-card-entry-value b { font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.credit-card-entry-value b.increases { color: #b85c47; }
+.credit-card-entry-value b.reduces { color: #247553; }
+.credit-card-entry-value .text-button { font-size: 10px; }
+.credit-card-setup { display: grid; gap: 10px; padding: 14px; border: 1px solid #e1e8e3; border-radius: 13px; background: #fff; }
+.credit-card-setup label { display: grid; gap: 6px; color: #536159; font-size: 11px; font-weight: 800; }
+.credit-card-setup > label > input { width: 100%; min-height: 42px; border: 1px solid #d9e2dc; border-radius: 8px; padding: 10px; outline: 0; font-size: 13px; }
+.credit-card-setup > label > input:focus { border-color: #4a9876; box-shadow: 0 0 0 3px #4a987622; }
+.credit-card-setup small { color: #718078; font-size: 10px; font-weight: 500; line-height: 1.45; }
+.credit-card-setup footer { display: flex; justify-content: flex-end; }
+.credit-card-setup footer button { min-height: 44px; border: 1px solid #266c53; border-radius: 8px; padding: 9px 14px; color: #fff; background: #266c53; font-size: 11px; font-weight: 800; }
+.credit-card-setup footer button:disabled { opacity: .55; }
+.credit-card-money-input { display: flex; align-items: center; min-height: 44px; border: 1px solid #d9e2dc; border-radius: 8px; background: #fff; padding-left: 11px; }
+.credit-card-money-input:focus-within { border-color: #4a9876; box-shadow: 0 0 0 3px #4a987622; }
+.credit-card-money-input i { color: #266c53; font-style: normal; font-weight: 800; }
+.credit-card-money-input input { width: 100%; min-width: 0; margin: 0; border: 0; box-shadow: none !important; padding: 10px 11px 10px 6px; font-size: 18px; font-weight: 800; }
+.credit-card-shortcut { display: block; margin-top: 8px; color: #d8eee3; font-size: 10px; text-decoration: underline; }
+.transaction-icon.credit { color: #fff; background: #315f4c; font-size: 10px; font-weight: 900; letter-spacing: .02em; }
+.movement-badge { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px; color: #286248; background: #e4f2e9; font-size: 9px; font-style: normal; font-weight: 900; vertical-align: middle; }
+.credit-card-movement .transaction-open .transaction-info strong { color: #1f4f3d; }
+.payment-method-fieldset { min-width: 0; border: 0; padding: 0; }
+.payment-method-fieldset small { display: block; margin-top: 6px; color: #718078; font-size: 10px; font-weight: 500; line-height: 1.45; }
+.payment-method-toggle { display: flex; gap: 4px; padding: 3px; border: 1px solid #dce4df; border-radius: 9px; background: #edf2ee; }
+.payment-method-toggle button { flex: 1 1 0; min-height: 36px; border: 0; border-radius: 6px; padding: 7px 8px; color: #68776f; background: transparent; font-size: 11px; font-weight: 800; }
+.payment-method-toggle button.selected { color: #215e49; background: #fff; box-shadow: 0 1px 3px #2543341c; }
+.payment-method-toggle button:disabled { cursor: not-allowed; opacity: .5; }
+.payment-method-batch { display: grid; gap: 7px; margin-bottom: 12px; padding: 11px 12px; border: 1px solid #dbe5de; border-radius: 10px; background: #fff; }
+.payment-method-batch > span { color: #536159; font-size: 10px; font-weight: 800; }
+.payment-method-batch small { color: #718078; font-size: 10px; font-weight: 500; }
+.payment-method-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.payment-method-row > span { flex: 0 0 auto; color: #536159; font-size: 10px; font-weight: 800; }
+.payment-method-toggle.compact { width: min(100%, 270px); }
+.payment-method-toggle.compact button { min-height: 32px; padding: 5px 7px; font-size: 10px; }
+.recurring-card-paid-note { grid-column: 1 / -1; color: #286248; font-size: 10px; font-weight: 800; }
+body.credit-card-dialog-open { overflow: hidden; }
+body.credit-card-dialog-open .floating-add { visibility: hidden; pointer-events: none; }
+.credit-card-dialog-backdrop { position: fixed; z-index: 45; inset: 0; display: flex; align-items: flex-end; background: #19352b8c; }
+.credit-card-dialog { display: flex; width: 100%; max-height: 92dvh; flex-direction: column; border-radius: 18px 18px 0 0; background: #fbfcfa; box-shadow: 0 -12px 34px #162d2440; }
+.credit-card-dialog > header { display: flex; flex: 0 0 auto; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 17px 18px 12px; border-bottom: 1px solid #e3e9e5; }
+.credit-card-dialog h2 { font-size: 20px; }
+.credit-card-dialog-body { display: grid; min-height: 0; padding: 14px 18px 8px; overflow-y: auto; overscroll-behavior: contain; }
+.credit-card-dialog-body label { display: grid; gap: 6px; margin-bottom: 12px; color: #536159; font-size: 11px; font-weight: 800; }
+.credit-card-dialog-body > label > input { width: 100%; min-height: 42px; border: 1px solid #d9e2dc; border-radius: 8px; padding: 10px; outline: 0; font-size: 13px; }
+.credit-card-dialog-body > label > input:focus { border-color: #4a9876; box-shadow: 0 0 0 3px #4a987622; }
+.credit-card-dialog-body > small { margin: -2px 0 10px; color: #718078; font-size: 10px; line-height: 1.45; }
+.credit-card-dialog-actions { display: flex; flex: 0 0 auto; justify-content: flex-end; gap: 8px; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid #e1e8e3; background: #fff; }
+.credit-card-dialog-actions button { min-height: 44px; border: 1px solid #d8e1db; border-radius: 8px; padding: 8px 12px; color: #315f4c; background: #fff; font-size: 11px; font-weight: 800; }
+.credit-card-dialog-actions button.primary { border-color: #266c53; color: #fff; background: #266c53; }
+.credit-card-dialog-actions button:disabled { cursor: not-allowed; opacity: .55; }
+.credit-card-payment-preview { display: grid; gap: 6px; margin-bottom: 10px; padding: 10px 12px; border-radius: 9px; color: #466056; background: #eef5f0; font-size: 11px; }
+.credit-card-payment-preview span { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.credit-card-payment-preview b { color: #225b46; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.credit-card-review { display: grid; gap: 7px; padding: 10px 12px; border-radius: 9px; background: #eef5f0; }
+.credit-card-review p { margin: 0 0 3px; color: #304d41; font-size: 11px; font-weight: 800; }
+.credit-card-review span { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #536159; font-size: 11px; }
+.credit-card-review b { color: #225b46; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.credit-card-review small { margin-top: 3px; color: #718078; font-size: 10px; line-height: 1.45; }
+.credit-card-correction-original { display: grid; gap: 2px; margin-bottom: 12px; padding: 10px 12px; border-radius: 9px; background: #fff3ee; }
+.credit-card-correction-original span { color: #8a5a49; font-size: 10px; font-weight: 800; }
+.credit-card-correction-original b { color: #9b4934; font-size: 17px; font-variant-numeric: tabular-nums; }
+.credit-card-correction-original small { color: #8a7067; font-size: 10px; }
+
+@media (max-width: 540px) {
+  .credit-card-hero { padding: 18px; }
+  .credit-card-hero > strong { font-size: 30px; }
+  .credit-card-dialog { height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  .credit-card-dialog > header { padding-top: max(14px, env(safe-area-inset-top)); }
+  .credit-card-entry {
+    padding: 11px;
+  }
+  .credit-card-entry-value {
+    max-width: 43%;
+  }
+  .payment-method-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .payment-method-toggle.compact {
+    width: 100%;
+  }
+}

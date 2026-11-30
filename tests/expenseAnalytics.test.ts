@@ -87,3 +87,9 @@ test('devuelve un estado vacío cuando no existen gastos del período', () => {
   assert.equal(result.totalExpenseCents, 0n)
   assert.deepEqual(result.categories, [])
 })
+
+test('formatea porcentajes negativos de correcciones sin romper los decimales', () => {
+  assert.equal(formatExpensePercentage(-100n), '-1.0%')
+  assert.equal(formatExpensePercentage(-15n), '-0.2%')
+  assert.equal(formatExpensePercentage(0n), '0.0%')
+})

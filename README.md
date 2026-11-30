@@ -24,6 +24,7 @@ Está pensado como un proyecto de portafolio para personas que gestionan sus fin
 - Reserva mensual de ahorro.
 - Indicador **Dinero Libre** como disponibilidad mensual estimada.
 - Resumen mensual de ingresos, gastos y balance.
+- MVP opcional de tarjeta de crédito con consumos, pagos, correcciones y deuda integrada, activable por bandera.
 - PWA instalable en navegadores compatibles, Android y iPhone/iPad.
 
 > Dinero Libre es una estimación mensual basada en los datos registrados; no representa un saldo bancario conectado.
@@ -109,6 +110,33 @@ VITE_RECURRING_MONTHLY_AMOUNTS_ENABLED=true
 Sin esa variable, la aplicación no consulta la tabla 011 y continúa usando
 `planned_amount` como referencia para todos los meses.
 
+La migración `supabase/migrations/012_credit_card_mvp.sql` prepara el modelo y
+las operaciones seguras del MVP de tarjeta de crédito. La interfaz permanece
+desactivada por defecto y se habilita solo con:
+
+```env
+VITE_CREDIT_CARD_ENABLED=true
+```
+
+Con la bandera activa aparece una pestaña **Tarjeta** dentro de Planificación
+(no un quinto menú principal). Permite crear una tarjeta por espacio con nombre
+y saldo pendiente inicial opcional, registrar consumos desde **Registrar gasto**
+eligiendo Efectivo/débito o Tarjeta de crédito, pagar obligaciones con TC,
+consultar consumos, correcciones y pagos, registrar pagos totales o parciales
+y corregir consumos.
+
+Los consumos TC afectan el gasto por categoría y la deuda, pero no reducen el
+efectivo inmediatamente. Los pagos TC reducen el efectivo y la deuda sin crear
+otro gasto de categoría. La corrección conserva el consumo original y agrega un
+asiento compensatorio. No se solicitan números de tarjeta, CVV ni credenciales
+bancarias. El MVP no incluye cuotas, intereses, conciliación bancaria automática
+ni edición directa del libro de tarjeta. Una obligación solo puede pagarse una
+vez por período: los flujos de efectivo y TC se bloquean entre sí, y la interfaz
+verifica los vínculos TC antes de confirmar un pago en efectivo.
+
+Sin la variable, la aplicación conserva el comportamiento anterior y no consulta
+las tablas de tarjeta.
+
 ### Desarrollo
 
 ```bash
@@ -120,8 +148,11 @@ npm run dev
 ```bash
 npm run lint
 npm run build
+node --test tests/*.test.ts
 npm run preview
 ```
+
+Las pruebas usan el tipado nativo de Node; requieren Node 22 o superior.
 
 ## PWA
 

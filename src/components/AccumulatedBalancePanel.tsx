@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { useFreeMoney } from '../hooks/useFreeMoney'
 import type { BalanceReconciliation, ReconciliationReason, useAccumulatedBalance } from '../hooks/useAccumulatedBalance'
 import { formatPen, type MonthlySummary } from '../lib/financialSummary'
+import { calculateEstimatedFreeMoney } from '../lib/accumulatedBalance'
 import { createSubmissionGuard, getMonthBounds, getReconciliationCutoff, getReconciliationState, parsePenInputToCents } from '../lib/reconciliation'
 
 type AccumulatedBalancePanelProps = {
@@ -12,6 +13,9 @@ type AccumulatedBalancePanelProps = {
   currentUserId: string
   onOpenMovement: () => void
   onRetry: () => void
+  creditCardEnabled?: boolean
+  creditCardDebtCents?: bigint
+  onOpenCreditCard?: () => void
 }
 
 type FormReason = Exclude<ReconciliationReason, 'reversal'>
@@ -38,7 +42,7 @@ function signedPen(cents: bigint) {
   return cents > 0n ? `+ ${formatPen(cents)}` : formatPen(cents)
 }
 
-function AccumulatedBalancePanel({ accumulated, freeMoney, summary, month, currentUserId, onOpenMovement, onRetry }: AccumulatedBalancePanelProps) {
+function AccumulatedBalancePanel({ accumulated, freeMoney, summary, month, currentUserId, onOpenMovement, onRetry, creditCardEnabled = false, creditCardDebtCents = 0n, onOpenCreditCard }: AccumulatedBalancePanelProps) {
   const [showReconciliation, setShowReconciliation] = useState(false)
   const [showDetails, setShowDetails] = useState(false)
   const [phase, setPhase] = useState<'input' | 'review'>('input')
@@ -208,22 +212,25 @@ function AccumulatedBalancePanel({ accumulated, freeMoney, summary, month, curre
   if (accumulated.error || !accumulated.balance) return <section className="accumulated-card balance-loading error"><p>{accumulated.error ?? 'No pudimos cargar el saldo acumulado.'}</p><button className="text-button" onClick={accumulated.refresh}>Reintentar</button></section>
 
   const balance = accumulated.balance
+  const cardDebtCents = creditCardEnabled ? creditCardDebtCents : 0n
   const estimatedCents = freeMoney.result
-    ? balance.accumulatedBalanceCents - freeMoney.result.pendingRecurringCents - freeMoney.result.savingsReservedCents
+    ? calculateEstimatedFreeMoney(balance.accumulatedBalanceCents, freeMoney.result.pendingRecurringCents, freeMoney.result.savingsReservedCents, cardDebtCents)
     : null
 
   return <>
     <section className="accumulated-card home-financial-card" aria-labelledby="accumulated-title">
       <div className="accumulated-heading"><div><p className="eyebrow">RESUMEN FINANCIERO</p><h2 id="accumulated-title">Disponible estimado</h2></div><button className="text-button reconcile-action" onClick={openReconciliation}>Conciliar saldo</button></div>
       <strong>{estimatedCents === null ? '—' : formatPen(estimatedCents)}</strong>
-      {estimatedCents === null && <p>No pudimos completar la estimación del período.</p>}
+      {estimatedCents === null && <p>{freeMoney.status === 'loading' ? 'Calculando el disponible…' : 'No pudimos completar la estimación del período.'}</p>}
       {freeMoney.status === 'error' && <button className="text-button financial-retry" onClick={onRetry}>Reintentar cálculo</button>}
 
       <div className="financial-key-values">
         <span><small>Saldo acumulado</small><b>{formatPen(balance.accumulatedBalanceCents)}</b></span>
         <span><small>Obligaciones pendientes del mes</small><b>{freeMoney.result ? formatPen(freeMoney.result.pendingRecurringCents) : '—'}</b></span>
         <span><small>Ahorro reservado</small><b>{freeMoney.result ? formatPen(freeMoney.result.savingsReservedCents) : '—'}</b></span>
+        {creditCardEnabled && <span><small>Deuda de tarjeta de crédito</small><b>{formatPen(cardDebtCents)}</b></span>}
       </div>
+      {creditCardEnabled && <button className="text-button credit-card-shortcut" type="button" onClick={onOpenCreditCard}>Ver tarjeta de crédito</button>}
       <button className="availability-help" type="button" onClick={() => setShowDetails(true)}><i aria-hidden="true">i</i><span>Estimación, no saldo bancario.</span><b>Ver detalle</b></button>
     </section>
 
@@ -241,7 +248,10 @@ function AccumulatedBalancePanel({ accumulated, freeMoney, summary, month, curre
           <section className="balance-detail-section" aria-labelledby="availability-detail-title">
             <h3 id="availability-detail-title">Disponible estimado</h3>
             <strong className="balance-detail-primary">{estimatedCents === null ? 'No disponible' : formatPen(estimatedCents)}</strong>
-            <p>Es el saldo acumulado menos las obligaciones pendientes y el ahorro reservado del período seleccionado. Es una estimación, no un saldo bancario comprobado, y podrían existir obligaciones atrasadas todavía no identificadas.</p>
+            <p>Es el saldo acumulado menos las obligaciones pendientes, el ahorro reservado y la deuda pendiente de tarjeta de crédito del período seleccionado. Los pagos de tarjeta ya están reflejados como salidas de efectivo y no se descuentan otra vez. Es una estimación, no un saldo bancario comprobado, y podrían existir obligaciones atrasadas todavía no identificadas.</p>
+            {creditCardEnabled && <div className="balance-detail-grid">
+              <span>Deuda de tarjeta a descontar (una sola vez) <b>- {formatPen(cardDebtCents)}</b></span>
+            </div>}
             {freeMoney.result && freeMoney.result.unknownRecurringCount > 0 && <p className="legacy-reservation-note">
               {freeMoney.result.unknownRecurringCount === 1
                 ? 'Hay 1 obligación antigua sin mes de inicio. Su reserva se mantiene como antes; no necesitas asignarle una fecha histórica desconocida.'
@@ -255,7 +265,7 @@ function AccumulatedBalancePanel({ accumulated, freeMoney, summary, month, curre
             <div className="balance-detail-grid">
               {balance.openingBalanceCents !== 0n && <span>Saldo inicial clasificado <b>{formatPen(balance.openingBalanceCents)}</b></span>}
               <span>Ingresos ordinarios <b>+ {formatPen(balance.ordinaryIncomeCents)}</b></span>
-              <span>Gastos reales <b>- {formatPen(balance.expenseCents)}</b></span>
+              <span>Salidas reales (incluye pagos TC) <b>- {formatPen(balance.expenseCents)}</b></span>
               <span>Ajustes de conciliación <b>{signedPen(balance.reconciliationAdjustmentCents)}</b></span>
               <span className="detail-total">Saldo acumulado <b>{formatPen(balance.accumulatedBalanceCents)}</b></span>
             </div>

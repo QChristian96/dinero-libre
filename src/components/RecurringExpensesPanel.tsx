@@ -4,10 +4,13 @@ import { getRecurringDueDate, getRecurringStatus } from '../lib/recurringExpense
 import { getEffectiveRecurringAmount, hasSpecificMonthlyAmount } from '../lib/recurringMonthlyAmounts'
 import { formatStartMonth, getEarliestPaymentMonth, getRecurringApplicability, monthToStartDate, startDateToMonth } from '../lib/recurringValidity'
 import type { RecurringExpense, RecurringExpensePayment, RecurringPaymentPayload } from '../hooks/useRecurringExpenses'
+import type { CreditCardConsumptionInput } from '../hooks/useCreditCard'
+import type { CreditCardRecurringPaymentDetail } from '../lib/creditCard'
 import type { Category, FinancialTransaction } from '../hooks/useTransactions'
 
 type AmountMode = 'fixed' | 'variable'
 type RecurringFilter = 'pending' | 'paid' | 'all'
+type PaymentMethod = 'cash' | 'credit_card'
 
 type PaymentDraft = {
   amount: string
@@ -15,6 +18,7 @@ type PaymentDraft = {
   occurredOn: string
   idempotencyKey: string
   description: string
+  paymentMethod: PaymentMethod
 }
 
 type ExpenseInput = {
@@ -39,6 +43,9 @@ type RecurringExpensesPanelProps = {
   error: string | null
   isRecordingPayments: boolean
   isActiveView?: boolean
+  creditCardEnabled?: boolean
+  hasCreditCard?: boolean
+  creditCardPayments?: CreditCardRecurringPaymentDetail[]
   onRetry: () => void
   onCreate: (input: ExpenseInput) => Promise<string | null>
   onUpdate: (id: string, input: ExpenseInput) => Promise<string | null>
@@ -46,6 +53,8 @@ type RecurringExpensesPanelProps = {
   onLink: (expenseId: string, transactionId: string) => Promise<string | null>
   onUnlink: (paymentId: string) => Promise<string | null>
   onRecordPayments: (payments: RecurringPaymentPayload[]) => Promise<string | null>
+  onRecordCardPayments: (payments: CreditCardConsumptionInput[]) => Promise<string | null>
+  onCheckCardPaidExpenses: (expenseIds: string[], monthValue: string) => Promise<{ paidIds: string[]; error: string | null }>
   onPaymentsRecorded: () => Promise<boolean>
 }
 
@@ -102,6 +111,9 @@ function RecurringExpensesPanel({
   error,
   isRecordingPayments,
   isActiveView = true,
+  creditCardEnabled = false,
+  hasCreditCard = false,
+  creditCardPayments = [],
   onRetry,
   onCreate,
   onUpdate,
@@ -109,6 +121,8 @@ function RecurringExpensesPanel({
   onLink,
   onUnlink,
   onRecordPayments,
+  onRecordCardPayments,
+  onCheckCardPaidExpenses,
   onPaymentsRecorded,
 }: RecurringExpensesPanelProps) {
   const [showCreate, setShowCreate] = useState(false)
@@ -124,19 +138,28 @@ function RecurringExpensesPanel({
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [isWorking, setIsWorking] = useState(false)
   const [filter, setFilter] = useState<RecurringFilter>('pending')
+  const [batchPaymentMethod, setBatchPaymentMethod] = useState<PaymentMethod>('cash')
   const submitRef = useRef(false)
   const reviewRef = useRef<HTMLElement>(null)
 
   const [year, monthNumber] = month.split('-').map(Number)
   const isBusy = isWorking || isRecordingPayments
   const paymentByExpense = new Map(payments.map((payment) => [payment.recurring_expense_id, payment]))
+  const cardPaymentByExpense = new Map(creditCardPayments
+    .filter((payment) => payment.year === year && payment.month === monthNumber)
+    .map((payment) => [payment.recurringExpenseId, payment]))
+  const paidExpenseIds = new Set<string>([
+    ...payments.filter((payment) => payment.year === year && payment.month === monthNumber).map((payment) => payment.recurring_expense_id),
+    ...cardPaymentByExpense.keys(),
+  ])
   const linkedTransactionIds = new Set(payments.map((payment) => payment.transaction_id))
   const eligibleTransactions = transactions.filter(
     (transaction) => transaction.transaction_type === 'expense' && transaction.occurred_on.startsWith(month) && !linkedTransactionIds.has(transaction.id),
   )
   const expenseCategories = categories.filter((category) => category.transaction_type === 'expense')
   const monthBounds = getMonthBounds(month)
-  const selectedExpenses = expenses.filter((expense) => selectedExpenseIds.includes(expense.id))
+  const selectedExpenses = expenses.filter((expense) => selectedExpenseIds.includes(expense.id) && !paidExpenseIds.has(expense.id))
+  const showReview = isReviewing && selectedExpenses.length > 0
   const selectedTotal = selectedExpenses.reduce((total, expense) => {
     const draft = drafts[expense.id]
     if (!draft) return total + toCents(getEffectiveRecurringAmount(expense))
@@ -144,25 +167,29 @@ function RecurringExpensesPanel({
   }, 0n)
   const expenseRows = expenses.map((expense) => {
     const payment = paymentByExpense.get(expense.id) ?? null
+    const cardPayment = cardPaymentByExpense.get(expense.id) ?? null
     const paidTransaction = payment ? transactions.find((transaction) => transaction.id === payment.transaction_id) ?? null : null
-    const paidCents = paidTransaction ? toCents(paidTransaction.amount) : null
+    const paidCents = payment
+      ? paidTransaction ? toCents(paidTransaction.amount) : null
+      : cardPayment?.amountCents ?? null
     const plannedCents = toCents(getEffectiveRecurringAmount(expense))
     const referenceCents = toCents(expense.planned_amount)
     const hasMonthlyAmount = hasSpecificMonthlyAmount(expense)
     const dueDate = getRecurringDueDate(year, monthNumber, expense.due_day)
-    const status = getRecurringStatus(expense.is_active, Boolean(payment), dueDate)
+    const isPaid = Boolean(payment || cardPayment)
+    const status = getRecurringStatus(expense.is_active, isPaid, dueDate)
     const applicability = validityEnabled ? getRecurringApplicability(expense.starts_on, month) : 'applies'
     const startMonth = startDateToMonth(expense.starts_on)
-    const statusLabel = !expense.is_active ? 'inactivo' : payment ? 'pagado' : applicability === 'not_started' ? 'aún no inicia' : status
-    const statusClass = !expense.is_active ? 'inactivo' : payment ? 'pagado' : applicability === 'not_started' ? 'programada' : status
-    return { expense, payment, paidCents, plannedCents, referenceCents, hasMonthlyAmount, dueDate, status, applicability, startMonth, statusLabel, statusClass }
+    const statusLabel = !expense.is_active ? 'inactivo' : cardPayment ? 'pagado TC' : isPaid ? 'pagado' : applicability === 'not_started' ? 'aún no inicia' : status
+    const statusClass = !expense.is_active ? 'inactivo' : isPaid ? 'pagado' : applicability === 'not_started' ? 'programada' : status
+    return { expense, payment, cardPayment, paidCents, plannedCents, referenceCents, hasMonthlyAmount, dueDate, status, applicability, startMonth, statusLabel, statusClass }
   })
   const visibleExpenseRows = expenseRows
-    .filter(({ expense, payment, applicability }) => filter === 'all' || (filter === 'paid' ? Boolean(payment) : expense.is_active && !payment && applicability !== 'not_started'))
+    .filter(({ expense, payment, cardPayment, applicability }) => filter === 'all' || (filter === 'paid' ? Boolean(payment || cardPayment) : expense.is_active && !payment && !cardPayment && applicability !== 'not_started'))
     .sort((left, right) => {
       const rank = (row: typeof left) => {
         if (!row.expense.is_active) return 5
-        if (row.payment) return 4
+        if (row.payment || row.cardPayment) return 4
         if (row.applicability === 'not_started') return 2
         if (row.applicability === 'unknown') return 3
         return row.status === 'vencido' ? 0 : 1
@@ -170,7 +197,7 @@ function RecurringExpensesPanel({
       return rank(left) - rank(right) || left.dueDate.localeCompare(right.dueDate) || left.expense.name.localeCompare(right.expense.name, 'es')
     })
   const hasUnknownStarts = validityEnabled && expenseRows.some(({ applicability }) => applicability === 'unknown')
-  const hasSelectableVisibleExpenses = visibleExpenseRows.some(({ expense, payment, applicability }) => expense.is_active && !payment && applicability !== 'not_started')
+  const hasSelectableVisibleExpenses = visibleExpenseRows.some(({ expense, payment, cardPayment, applicability }) => expense.is_active && !payment && !cardPayment && applicability !== 'not_started')
 
   useEffect(() => {
     if (selectedExpenseIds.length === 0 || !isActiveView) return
@@ -179,7 +206,7 @@ function RecurringExpensesPanel({
   }, [isActiveView, selectedExpenseIds.length])
 
   useEffect(() => {
-    if (!isReviewing || !isActiveView) return
+    if (!showReview || !isActiveView) return
     document.body.classList.add('recurring-review-open')
     reviewRef.current?.focus()
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -190,7 +217,7 @@ function RecurringExpensesPanel({
       document.body.classList.remove('recurring-review-open')
       window.removeEventListener('keydown', closeOnEscape)
     }
-  }, [isActiveView, isBusy, isReviewing])
+  }, [isActiveView, isBusy, showReview])
 
   const run = async (operation: () => Promise<string | null>) => {
     if (isBusy) return 'Hay otra operación en curso. Espera un momento.'
@@ -213,7 +240,9 @@ function RecurringExpensesPanel({
     if (validityEnabled && getRecurringApplicability(expense.starts_on, month) === 'not_started') return
     setReviewError(null)
     if (selectedExpenseIds.includes(expense.id)) {
-      setSelectedExpenseIds((current) => current.filter((id) => id !== expense.id))
+      const remaining = selectedExpenseIds.filter((id) => id !== expense.id)
+      setSelectedExpenseIds(remaining)
+      if (!remaining.some((id) => !paidExpenseIds.has(id))) setIsReviewing(false)
       setDrafts((current) => {
         const next = { ...current }
         delete next[expense.id]
@@ -222,6 +251,7 @@ function RecurringExpensesPanel({
       return
     }
 
+    setIsReviewing(false)
     setSelectedExpenseIds((current) => [...current, expense.id])
     setDrafts((current) => ({
       ...current,
@@ -231,6 +261,7 @@ function RecurringExpensesPanel({
         occurredOn: getRecurringDueDate(year, monthNumber, expense.due_day),
         idempotencyKey: crypto.randomUUID(),
         description: `Pago de ${expense.name}`,
+        paymentMethod: creditCardEnabled && hasCreditCard ? batchPaymentMethod : 'cash',
       },
     }))
   }
@@ -238,6 +269,13 @@ function RecurringExpensesPanel({
   const updateDraft = (expenseId: string, changes: Partial<PaymentDraft>) => {
     setReviewError(null)
     setDrafts((current) => ({ ...current, [expenseId]: { ...current[expenseId], ...changes } }))
+  }
+
+  const updateBatchPaymentMethod = (method: PaymentMethod) => {
+    if (method === 'credit_card' && (!creditCardEnabled || !hasCreditCard)) return
+    setBatchPaymentMethod(method)
+    setReviewError(null)
+    setDrafts((current) => Object.fromEntries(Object.entries(current).map(([id, draft]) => [id, { ...draft, paymentMethod: method }])))
   }
 
   const saveMonthlyAmount = async (event: FormEvent<HTMLFormElement>, expense: RecurringExpense) => {
@@ -263,7 +301,8 @@ function RecurringExpensesPanel({
 
   const confirmBatch = async () => {
     if (isBusy || submitRef.current || !isReviewing) return
-    const payload: RecurringPaymentPayload[] = []
+    const cashPayload: RecurringPaymentPayload[] = []
+    const cardPayload: CreditCardConsumptionInput[] = []
 
     for (const expense of selectedExpenses) {
       if (validityEnabled && getRecurringApplicability(expense.starts_on, month) === 'not_started') {
@@ -277,24 +316,41 @@ function RecurringExpensesPanel({
         setReviewError('Revisa importe, categoría y fecha. Cada pago debe pertenecer al mes seleccionado.')
         return
       }
-      payload.push({
-        recurring_expense_id: expense.id,
-        amount_cents: cents,
-        category_id: draft.categoryId,
-        occurred_on: draft.occurredOn,
-        idempotency_key: draft.idempotencyKey,
-        description: draft.description.trim() || undefined,
-      })
+      if (draft.paymentMethod === 'credit_card') {
+        if (!creditCardEnabled || !hasCreditCard) {
+          setReviewError('Configura una tarjeta de crédito antes de usarla como medio de pago.')
+          return
+        }
+        cardPayload.push({
+          recurring_expense_id: expense.id,
+          amount_cents: cents,
+          category_id: draft.categoryId,
+          occurred_on: draft.occurredOn,
+          idempotency_key: draft.idempotencyKey,
+          description: draft.description.trim() || undefined,
+        })
+      } else {
+        cashPayload.push({
+          recurring_expense_id: expense.id,
+          amount_cents: cents,
+          category_id: draft.categoryId,
+          occurred_on: draft.occurredOn,
+          idempotency_key: draft.idempotencyKey,
+          description: draft.description.trim() || undefined,
+        })
+      }
     }
 
-    if (payload.length === 0) {
+    const total = cashPayload.length + cardPayload.length
+    if (total === 0) {
       setReviewError('Selecciona al menos una obligación para registrar el pago.')
       return
     }
 
     // Las claves se conservan en el estado del lote: un reintento tras un error
-    // reutiliza las mismas claves y la RPC responde de forma idempotente.
-    if (new Set(payload.map((item) => item.idempotency_key)).size !== payload.length) {
+    // reutiliza las mismas claves y las RPC responden de forma idempotente.
+    const keys = [...cashPayload, ...cardPayload].map((item) => item.idempotency_key)
+    if (new Set(keys).size !== keys.length) {
       setReviewError('El lote contiene claves de idempotencia duplicadas. Vuelve a seleccionar las obligaciones.')
       return
     }
@@ -303,9 +359,27 @@ function RecurringExpensesPanel({
     setIsWorking(true)
     setReviewError(null)
     try {
-      const result = await onRecordPayments(payload)
-      if (result) {
-        setReviewError(result)
+      if (creditCardEnabled && cashPayload.length > 0) {
+        const check = await onCheckCardPaidExpenses(cashPayload.map((payment) => payment.recurring_expense_id), month)
+        if (check.error) {
+          setReviewError(check.error)
+          return
+        }
+        if (check.paidIds.length > 0) {
+          setReviewError('Algunas obligaciones ya fueron pagadas con tarjeta. Actualizamos la lista; revisa antes de reintentar.')
+          await onPaymentsRecorded()
+          return
+        }
+      }
+
+      let cashError: string | null = null
+      let cardError: string | null = null
+      if (cashPayload.length > 0) cashError = await onRecordPayments(cashPayload)
+      if (cardPayload.length > 0) cardError = await onRecordCardPayments(cardPayload)
+
+      if (cashError || cardError) {
+        setReviewError([cashError, cardError].filter(Boolean).join(' '))
+        if (cashPayload.length > 0 || cardPayload.length > 0) await onPaymentsRecorded()
         return
       }
 
@@ -318,7 +392,8 @@ function RecurringExpensesPanel({
       setSelectedExpenseIds([])
       setDrafts({})
       setIsReviewing(false)
-      setMessage(`${payload.length} pago${payload.length === 1 ? '' : 's'} registrado${payload.length === 1 ? '' : 's'} y vinculado${payload.length === 1 ? '' : 's'}.`)
+      const cardPart = cardPayload.length > 0 ? ` (${cardPayload.length} con tarjeta)` : ''
+      setMessage(`${total} pago${total === 1 ? '' : 's'} registrado${total === 1 ? '' : 's'} y vinculado${total === 1 ? '' : 's'}${cardPart}.`)
     } catch {
       setReviewError('No pudimos confirmar los pagos. Revisa la conexión e inténtalo nuevamente.')
     } finally {
@@ -363,7 +438,10 @@ function RecurringExpensesPanel({
           validityEnabled={validityEnabled}
           spaceName={spaceName}
           currentMonth={getLocalMonthValue()}
-          earliestPaymentMonth={getEarliestPaymentMonth(payments.filter((payment) => payment.recurring_expense_id === editing.id))}
+          earliestPaymentMonth={getEarliestPaymentMonth([
+            ...payments.filter((payment) => payment.recurring_expense_id === editing.id),
+            ...creditCardPayments.filter((payment) => payment.recurringExpenseId === editing.id),
+          ])}
           onCancel={() => setEditing(null)}
           onSubmit={async (input) => {
             const error = await run(() => onUpdate(editing.id, input))
@@ -398,8 +476,8 @@ function RecurringExpensesPanel({
         <p className="transaction-state empty">No hay obligaciones en este filtro.</p>
       ) : (
         <div className="recurring-list">
-          {visibleExpenseRows.map(({ expense, payment, paidCents, plannedCents, referenceCents, hasMonthlyAmount, dueDate, applicability, startMonth, statusLabel, statusClass }) => {
-            const canPay = expense.is_active && !payment && applicability !== 'not_started'
+          {visibleExpenseRows.map(({ expense, payment, cardPayment, paidCents, plannedCents, referenceCents, hasMonthlyAmount, dueDate, applicability, startMonth, statusLabel, statusClass }) => {
+            const canPay = expense.is_active && !payment && !cardPayment && applicability !== 'not_started'
             const isSelected = selectedExpenseIds.includes(expense.id)
 
             return (
@@ -430,14 +508,14 @@ function RecurringExpensesPanel({
                 </div>
                 <div className="recurring-amount">
                   <b>{formatPen(paidCents ?? plannedCents)}</b>
-                  <small className={payment ? 'real' : hasMonthlyAmount ? 'specific' : 'reference'}>{payment ? 'Pago real' : expense.amount_mode === 'variable' ? hasMonthlyAmount ? 'Este mes' : 'Referencial' : 'Fijo'}</small>
+                  <small className={payment || cardPayment ? 'real' : hasMonthlyAmount ? 'specific' : 'reference'}>{cardPayment ? 'Pago con TC' : payment ? 'Pago real' : expense.amount_mode === 'variable' ? hasMonthlyAmount ? 'Este mes' : 'Referencial' : 'Fijo'}</small>
                 </div>
                 <span className={`recurring-status ${statusClass}`}>{statusLabel}</span>
                 <details className="recurring-menu" onClick={(event) => event.stopPropagation()}>
                   <summary aria-label={`Más acciones para ${expense.name}`}><span aria-hidden="true">•••</span></summary>
                   <div className="recurring-menu-popover">
                   <button className="text-button" disabled={isBusy} onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setMonthlyAmountEditingId(null); setShowCreate(false); setEditing(expense) }}>Editar obligación</button>
-                  {monthlyAmountsEnabled && expense.amount_mode === 'variable' && !payment && (
+                  {monthlyAmountsEnabled && expense.amount_mode === 'variable' && !payment && !cardPayment && (
                     <button className="text-button" disabled={isBusy} onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setMonthlyAmountValue(String(getEffectiveRecurringAmount(expense))); setMonthlyAmountEditingId(expense.id) }}>Importe de {formatStartMonth(month)}</button>
                   )}
                   <button
@@ -471,6 +549,8 @@ function RecurringExpensesPanel({
                   </button>
                   {payment ? (
                     <button className="text-button danger" disabled={isBusy} onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void run(() => onUnlink(payment.id)) }}>Desvincular pago</button>
+                  ) : cardPayment ? (
+                    <span className="recurring-card-paid-note">Pagado con tarjeta de crédito</span>
                   ) : expense.is_active ? (
                     <button
                       className="text-button"
@@ -482,7 +562,7 @@ function RecurringExpensesPanel({
                   ) : null}
                   </div>
                 </details>
-                {monthlyAmountsEnabled && monthlyAmountEditingId === expense.id && !payment && (
+                {monthlyAmountsEnabled && monthlyAmountEditingId === expense.id && !payment && !cardPayment && (
                   <form className="monthly-amount-form" onSubmit={(event) => void saveMonthlyAmount(event, expense)}>
                     <div><strong>Importe de {formatStartMonth(month)}</strong><small>Solo cambia este período. Referencial: {formatPen(referenceCents)}</small></div>
                     <label><span>S/</span><input value={monthlyAmountValue} onChange={(event) => setMonthlyAmountValue(event.target.value)} inputMode="decimal" placeholder="0.00" autoFocus disabled={isBusy} aria-label={`Importe previsto de ${expense.name} para ${formatStartMonth(month)}`} /></label>
@@ -521,6 +601,8 @@ function RecurringExpensesPanel({
         </div>
       )}
 
+      {reviewError && !showReview && <p className="form-error" role="alert">{reviewError}</p>}
+
       {isActiveView && selectedExpenses.length > 0 && !isReviewing && (
         <div className="recurring-selection-bar" role="status" aria-live="polite">
           <div>
@@ -537,11 +619,11 @@ function RecurringExpensesPanel({
         </div>
       )}
 
-      {isActiveView && isReviewing && (
+      {isActiveView && showReview && (
         <div className="payment-review-backdrop" role="presentation">
           <section className="payment-review" ref={reviewRef} role="dialog" aria-modal="true" aria-labelledby="payment-review-title" tabIndex={-1}>
             <header className="payment-review-header">
-              <button className="payment-review-back" disabled={isBusy} onClick={() => setIsReviewing(false)} aria-label="Volver a obligaciones">‹</button>
+              <button className="payment-review-back" disabled={isBusy} onClick={() => { setReviewError(null); setIsReviewing(false) }} aria-label="Volver a obligaciones">‹</button>
               <div>
                 <p className="eyebrow">REVISIÓN</p>
                 <h2 id="payment-review-title">Confirmar pagos</h2>
@@ -554,7 +636,18 @@ function RecurringExpensesPanel({
                 <span>{selectedExpenses.length} pago{selectedExpenses.length === 1 ? '' : 's'}</span>
                 <strong>{formatPen(selectedTotal)}</strong>
               </div>
-              <p className="payment-review-intro">Revisa categoría y fecha. Los importes fijos no se modifican.</p>
+              <p className="payment-review-intro">Revisa categoría, fecha y medio de pago. Los importes fijos no se modifican.</p>
+
+              {creditCardEnabled && hasCreditCard && (
+                <div className="payment-method-batch">
+                  <span>Medio de pago para el lote</span>
+                  <div className="payment-method-toggle" role="group" aria-label="Medio de pago para el lote">
+                    <button type="button" aria-pressed={batchPaymentMethod === 'cash'} className={batchPaymentMethod === 'cash' ? 'selected' : ''} onClick={() => updateBatchPaymentMethod('cash')} disabled={isBusy}>Efectivo/débito</button>
+                    <button type="button" aria-pressed={batchPaymentMethod === 'credit_card'} className={batchPaymentMethod === 'credit_card' ? 'selected' : ''} onClick={() => updateBatchPaymentMethod('credit_card')} disabled={isBusy}>Tarjeta de crédito</button>
+                  </div>
+                  <small>Puedes cambiar el medio de una obligación individualmente.</small>
+                </div>
+              )}
 
               <div className="payment-review-list">
                 {selectedExpenses.map((expense) => {
@@ -590,6 +683,15 @@ function RecurringExpensesPanel({
                           <input type="date" value={draft.occurredOn} min={monthBounds.min} max={monthBounds.max} onChange={(event) => updateDraft(expense.id, { occurredOn: event.target.value })} disabled={isBusy} />
                         </label>
                       </div>
+                      {creditCardEnabled && hasCreditCard && (
+                        <div className="payment-method-row">
+                          <span>Medio de pago</span>
+                          <div className="payment-method-toggle compact" role="group" aria-label={`Medio de pago de ${expense.name}`}>
+                            <button type="button" aria-pressed={draft.paymentMethod === 'cash'} className={draft.paymentMethod === 'cash' ? 'selected' : ''} onClick={() => updateDraft(expense.id, { paymentMethod: 'cash' })} disabled={isBusy}>Efectivo/débito</button>
+                            <button type="button" aria-pressed={draft.paymentMethod === 'credit_card'} className={draft.paymentMethod === 'credit_card' ? 'selected' : ''} onClick={() => updateDraft(expense.id, { paymentMethod: 'credit_card' })} disabled={isBusy}>Tarjeta (TC)</button>
+                          </div>
+                        </div>
+                      )}
                     </article>
                   )
                 })}
@@ -599,7 +701,7 @@ function RecurringExpensesPanel({
             </div>
 
             <footer className="payment-review-actions">
-              <button className="text-button" disabled={isBusy} onClick={() => setIsReviewing(false)}>Volver</button>
+              <button className="text-button" disabled={isBusy} onClick={() => { setReviewError(null); setIsReviewing(false) }}>Volver</button>
               <button className="review-payments" disabled={isBusy || selectedExpenses.length === 0} onClick={() => void confirmBatch()}>
                 {isBusy ? 'Registrando pagos…' : `Confirmar y registrar ${selectedExpenses.length} pago${selectedExpenses.length === 1 ? '' : 's'}`}
               </button>

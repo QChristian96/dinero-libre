@@ -2,11 +2,12 @@ import { useState, type FormEvent } from 'react'
 import type { Category } from '../hooks/useTransactions'
 import { formatPen, toCents } from '../lib/financialSummary'
 import { getLocalDateValue } from '../lib/transactionForm'
-import { getDeferredRemainingCents, type DeferredPurchase, type DeferredPayment } from '../lib/deferredPurchases'
+import { getDeferredRemainingCents, type DeferredPurchase, type DeferredPayment, type DeferredPurchaseChange } from '../lib/deferredPurchases'
 
 type Props = {
   purchases: DeferredPurchase[]
   payments: DeferredPayment[]
+  changes: DeferredPurchaseChange[]
   categories: Category[]
   correctionsEnabled: boolean
   onChangePurchase: (input: { id: string; action: 'correct' | 'cancel'; reason: string; amountCents?: bigint; categoryId?: string; description?: string | null; occurredOn?: string; dueOn?: string | null }) => Promise<string | null>
@@ -17,9 +18,9 @@ type Props = {
   onPaid: () => void
 }
 
-function DeferredPurchasesPanel({ purchases, payments, categories, correctionsEnabled, onChangePurchase, isLoading, error, onRetry, onPay, onPaid }: Props) {
+function DeferredPurchasesPanel({ purchases, payments, changes, categories, correctionsEnabled, onChangePurchase, isLoading, error, onRetry, onPay, onPaid }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
-  const [action, setAction] = useState<'pay' | 'correct' | 'cancel'>('pay')
+  const [action, setAction] = useState<'pay' | 'correct' | 'cancel' | 'history'>('pay')
   const [reason, setReason] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [description, setDescription] = useState('')
@@ -34,13 +35,15 @@ function DeferredPurchasesPanel({ purchases, payments, categories, correctionsEn
   // esté consultando otro mes histórico en Plan.
   const cutoff = getLocalDateValue()
   const active = purchases.filter((purchase) => getDeferredRemainingCents(purchase, payments, cutoff) > 0n)
-  const purchase = active.find((item) => item.id === selected) ?? null
+  const cancelled = correctionsEnabled ? purchases.filter((item) => item.status === 'cancelled') : []
+  const purchase = purchases.find((item) => item.id === selected) ?? null
+  const purchaseChanges = changes.filter((change) => change.deferred_purchase_id === selected)
   const pending = purchase ? getDeferredRemainingCents(purchase, payments, cutoff) : 0n
 
   const open = (item: DeferredPurchase) => {
     const remaining = getDeferredRemainingCents(item, payments, cutoff)
     setSelected(item.id)
-    setAction('pay')
+    setAction(item.status === 'cancelled' ? 'history' : 'pay')
     setReason('')
     setCategoryId(item.category_id)
     setDescription(item.description ?? '')
@@ -54,7 +57,7 @@ function DeferredPurchasesPanel({ purchases, payments, categories, correctionsEn
   const hasPayments = Boolean(purchase && payments.some((payment) => payment.deferred_purchase_id === purchase.id))
   const submitChange = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!purchase || busy || hasPayments || !correctionsEnabled || action === 'pay') return
+    if (!purchase || busy || hasPayments || !correctionsEnabled || action === 'pay' || action === 'history') return
     if (reason.trim().length < 3) { setMessage('Escribe brevemente el motivo de la corrección.'); return }
     const parsed = amount.trim().replace(',', '.')
     if (action === 'correct' && (!/^\d+(?:\.\d{1,2})?$/.test(parsed) || toCents(parsed) <= 0n || !categoryId || occurredOn > getLocalDateValue() || (dueOn && dueOn < occurredOn))) {
@@ -109,15 +112,17 @@ function DeferredPurchasesPanel({ purchases, payments, categories, correctionsEn
         <strong className="ux-upcoming-money">{formatPen(getDeferredRemainingCents(item, payments, cutoff))}</strong>
         <span className="ux-upcoming-arrow" aria-hidden="true">›</span>
       </button>)}</div>}
+    {correctionsEnabled && cancelled.length > 0 && <details className="deferred-cancelled-list"><summary>Anuladas ({cancelled.length})</summary>{cancelled.map((item) => <button type="button" className="ux-upcoming-item" key={item.id} onClick={() => open(item)}><span className="ux-upcoming-text"><strong>{item.description || 'Compra anulada'}</strong><small>Consultar historial</small></span><span className="ux-upcoming-arrow" aria-hidden="true">›</span></button>)}</details>}
     {purchase && <div className="deferred-payment-backdrop" role="presentation" onMouseDown={() => { if (!busy) setSelected(null) }}>
       <section role="dialog" aria-modal="true" aria-labelledby="deferred-payment-title" className="deferred-payment-dialog" onMouseDown={(event) => event.stopPropagation()}>
-        <div className="section-heading"><h2 id="deferred-payment-title">{action === 'pay' ? 'Abonar a esta compra' : action === 'correct' ? 'Corregir compra' : 'Anular compra'}</h2><button type="button" className="text-button" onClick={() => setSelected(null)} disabled={busy}>Cerrar</button></div>
+        <div className="section-heading"><h2 id="deferred-payment-title">{action === 'pay' ? 'Abonar a esta compra' : action === 'correct' ? 'Corregir compra' : action === 'cancel' ? 'Anular compra' : 'Compra anulada'}</h2><button type="button" className="text-button" onClick={() => setSelected(null)} disabled={busy}>Cerrar</button></div>
         <p>{purchase.description || 'Compra a crédito'} · Falta pagar <strong>{formatPen(pending)}</strong></p>
         {action === 'pay' && correctionsEnabled && !hasPayments && <div className="deferred-management-actions">
           <button type="button" className="text-button" onClick={() => { setAction('correct'); setMessage(null) }}>Corregir compra</button>
           <button type="button" className="text-button" onClick={() => { setAction('cancel'); setMessage(null) }}>Anular compra</button>
         </div>}
-        {action !== 'pay' && <form onSubmit={submitChange} className="deferred-change-form">
+        {action === 'history' && <p>Esta compra fue anulada. Se conserva el historial para su consulta, pero ya no suma gasto ni deuda.</p>}
+        {(action === 'correct' || action === 'cancel') && <form onSubmit={submitChange} className="deferred-change-form">
           {action === 'correct' && <>
             <label>Importe correcto (S/) <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} disabled={busy} required /></label>
             <label>Categoría <select value={categoryId} onChange={(event) => setCategoryId(event.target.value)} disabled={busy} required>{categories.filter((cat) => cat.transaction_type === 'expense').map((cat) => <option value={cat.id} key={cat.id}>{cat.name}</option>)}</select></label>
@@ -133,6 +138,7 @@ function DeferredPurchasesPanel({ purchases, payments, categories, correctionsEn
             <button type="submit" className="ux-savings-primary" disabled={busy}>{busy ? 'Guardando…' : action === 'cancel' ? 'Confirmar anulación' : 'Guardar corrección'}</button>
           </div>
         </form>}
+        {correctionsEnabled && purchaseChanges.length > 0 && <details className="deferred-purchase-history"><summary>Historial de cambios ({purchaseChanges.length})</summary>{purchaseChanges.map((change) => <p key={change.id}><strong>{change.action === 'cancel' ? 'Anulación' : 'Corrección'}</strong> · {new Date(change.changed_at).toLocaleDateString('es-PE')} · {change.reason}</p>)}</details>}
         {action === 'pay' && <form onSubmit={submit}>
           <label>¿Cuánto pagarás? <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} disabled={busy} required/></label>
           <label>¿Cuándo pagaste? <input type="date" value={paymentDate} min={purchase.occurred_on} max={getLocalDateValue()} onChange={(event) => setPaymentDate(event.target.value)} disabled={busy} required/></label>

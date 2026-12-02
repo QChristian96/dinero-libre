@@ -608,7 +608,7 @@ function PlanningSection({ transactions, movements, budget, categoryBudgets, rec
     </div>
 
     <div id="planning-panel-ahorro" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-ahorro" hidden={visibleActiveTab !== 'ahorro'}>
-      <MonthlySavingsPanel amount={monthlySavings.saving?.amount ?? null} isLoading={monthlySavings.isLoading} error={monthlySavings.error} onRetry={monthlySavings.refresh} onSave={monthlySavings.saveSaving} onDelete={monthlySavings.deleteSaving} />
+      <MonthlySavingsPanel key={`${spaceId ?? ''}:${month}`} amount={monthlySavings.saving?.amount ?? null} isLoading={monthlySavings.isLoading} error={monthlySavings.error} onRetry={monthlySavings.refresh} onSave={monthlySavings.saveSaving} onDelete={monthlySavings.deleteSaving} />
     </div>
 
     {creditCard.enabled && <div id="planning-panel-tarjeta" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-tarjeta" hidden={visibleActiveTab !== 'tarjeta'}>

@@ -2,7 +2,8 @@
 
 Este mapa adapta los nombres históricos `001`–`017` al formato numérico de 14
 dígitos aceptado por Supabase CLI 3.5.0. El orden lógico y el contenido SQL se
-conservan.
+conservan. La migración `018` es una corrección incremental descubierta durante
+la auditoría local de concurrencia y borrado de usuarios sintéticos.
 
 - Las versiones de `001` a `013` son identificadores locales deterministas. No
   representan ni reparan el historial del proyecto alojado.
@@ -30,3 +31,4 @@ conservan.
 | 015 | `015_recurring_expense_configuration_versions.sql` | `20261202063923_recurring_expense_configuration_versions.sql` | remota original | `B3D8F90B38C5AEB0FA79D46F543C2F5AC6A96EACBB3FB8416789FD468FA1C32B` |
 | 016 | `016_deferred_purchases.sql` | `20261202080322_deferred_purchases.sql` | remota original | `D2E8B15175F9AAB2B732C533D0C654167E85B6CC25EF6A1A2326C3F38AEFC4BE` |
 | 017 | `017_deferred_purchase_corrections.sql` | `20261202083157_deferred_purchase_corrections.sql` | remota original | `59CFD38D18E6AFEE88345373BB5661F217AA86F0999454EE69CBC799B2E83616` |
+| 018 | — | `20261202123454_fix_invitation_user_deletion.sql` | corrección local incremental | `1925DC5372EC48BC612B200E6088394F44D1286FE40D35441DEFE2DFCA6DD56B` |

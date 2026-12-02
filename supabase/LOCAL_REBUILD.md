@@ -29,7 +29,9 @@ terminan en `ROLLBACK`.
 
 Consulte `supabase/MIGRATION_VERSION_MAP.md`. Los archivos `001`–`013` usan
 versiones locales deterministas; `014`–`017` conservan las versiones remotas
-originales suministradas. El SQL de las 17 migraciones se conserva byte a byte.
+originales suministradas. El SQL de esas 17 migraciones se conserva byte a byte.
+La migración incremental `018` corrige el contrato entre `ON DELETE SET NULL` y
+el CHECK de invitaciones usadas.
 
 ## Servicios locales
 

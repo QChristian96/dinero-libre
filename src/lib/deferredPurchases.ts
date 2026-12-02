@@ -11,6 +11,8 @@ export type DeferredPurchase = {
   due_on: string | null
   created_by: string
   created_at: string
+  status?: 'active' | 'cancelled'
+  updated_at?: string
 }
 
 export type DeferredPayment = {
@@ -26,7 +28,7 @@ export function getDeferredRemainingCents(
   payments: DeferredPayment[],
   throughDate: string,
 ) {
-  const principal = purchase.occurred_on <= throughDate ? toCents(purchase.amount) : 0n
+  const principal = purchase.status !== 'cancelled' && purchase.occurred_on <= throughDate ? toCents(purchase.amount) : 0n
   if (principal === 0n) return 0n
   const paid = payments.reduce((sum, payment) =>
     payment.deferred_purchase_id === purchase.id && payment.occurred_on <= throughDate
@@ -41,7 +43,7 @@ export function totalDeferredDebtCents(purchases: DeferredPurchase[], payments: 
 
 /** Los abonos son salidas de efectivo, pero NO gastos nuevamente. */
 export function toDeferredSpending(purchases: DeferredPurchase[], spaceId: string) {
-  return purchases.filter((purchase) => purchase.space_id === spaceId)
+  return purchases.filter((purchase) => purchase.space_id === spaceId && purchase.status !== 'cancelled')
     .map((purchase) => ({
       id: `deferred:${purchase.id}`,
       occurred_on: purchase.occurred_on,

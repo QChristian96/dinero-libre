@@ -421,6 +421,7 @@ function RecurringExpensesPanel({
       {showCreate && (
         <RecurringForm
           title="Nueva obligación"
+          existingExpenses={expenses}
           validityEnabled={validityEnabled}
           spaceName={spaceName}
           currentMonth={getLocalMonthValue()}
@@ -437,6 +438,7 @@ function RecurringExpensesPanel({
         <RecurringForm
           title="Editar obligación"
           initial={editing}
+          existingExpenses={expenses}
           validityEnabled={validityEnabled}
           spaceName={spaceName}
           currentMonth={getLocalMonthValue()}
@@ -739,6 +741,7 @@ function RecurringExpensesPanel({
 function RecurringForm({
   title,
   initial,
+  existingExpenses,
   validityEnabled,
   spaceName,
   currentMonth,
@@ -748,6 +751,7 @@ function RecurringForm({
 }: {
   title: string
   initial?: RecurringExpense
+  existingExpenses: RecurringExpense[]
   validityEnabled: boolean
   spaceName: string | null
   currentMonth: string
@@ -763,6 +767,8 @@ function RecurringForm({
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const submitRef = useRef(false)
+  const normalizeName = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toLowerCase()
+  const sameNamed = name.trim() ? existingExpenses.find((expense) => expense.id !== initial?.id && normalizeName(expense.name) === normalizeName(name)) : null
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -836,6 +842,7 @@ function RecurringForm({
         <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Ej. Internet del departamento" maxLength={120} required disabled={isSaving} />
       </label>
 
+      {sameNamed && <p className="ux-duplicate-note" role="status">Ya existe «{sameNamed.name}» ({sameNamed.is_active ? 'en uso' : 'archivada'}). Puedes continuar si es una obligación diferente.</p>}
       <div className="recurring-form-row">
         <label className="recurring-field">
           {amountMode === 'variable' ? 'Importe referencial' : 'Importe previsto'}

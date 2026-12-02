@@ -380,6 +380,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
       />}
       {quickObligationOpen && <QuickObligationForm
         spaceName={spaces.selectedSpace?.name ?? null}
+        selectedMonth={selectedMonth}
         validityEnabled={recurringExpenses.validityEnabled}
         endMonthEnabled={recurringExpenses.endMonthEnabled}
         existingExpenses={recurringExpenses.expenses}
@@ -428,8 +429,9 @@ function QuickActionMenu({ onClose, onExpense, onIncome }: { onClose: () => void
   )
 }
 
-function QuickObligationForm({ spaceName, validityEnabled, endMonthEnabled, existingExpenses, onClose, onSave }: {
+function QuickObligationForm({ spaceName, selectedMonth, validityEnabled, endMonthEnabled, existingExpenses, onClose, onSave }: {
   spaceName: string | null
+  selectedMonth: string
   validityEnabled: boolean
   endMonthEnabled: boolean
   existingExpenses: RecurringExpense[]
@@ -442,7 +444,7 @@ function QuickObligationForm({ spaceName, validityEnabled, endMonthEnabled, exis
   const [variable, setVariable] = useState(false)
   const [advanced, setAdvanced] = useState(false)
   const [oneMonthOnly, setOneMonthOnly] = useState(false)
-  const [startMonth, setStartMonth] = useState(getLocalMonthValue)
+  const [startMonth, setStartMonth] = useState(selectedMonth)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const submission = useRef(false)

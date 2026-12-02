@@ -10,6 +10,7 @@ export type RecurringReservation = {
   amount_mode?: 'fixed' | 'variable'
   is_active: boolean
   starts_on?: string | null
+  ends_on?: string | null
 }
 
 export type RecurringPayment = {
@@ -41,8 +42,8 @@ export function calculateFreeMoney(
   const pendingRecurringCents = recurringExpenses.reduce((total, expense) => {
     if (!expense.is_active || paidExpenseIds.has(expense.id)) return total
     if (validityEnabled) {
-      const applicability = getRecurringApplicability(expense.starts_on, monthValue)
-      if (applicability === 'not_started') return total
+      const applicability = getRecurringApplicability(expense.starts_on, monthValue, expense.ends_on)
+      if (applicability === 'not_started' || applicability === 'ended') return total
       if (applicability === 'unknown') {
         // Compatibilidad financiera: una obligación anterior sin mes de inicio
         // conserva exactamente la reserva que tenía antes de activar la bandera.

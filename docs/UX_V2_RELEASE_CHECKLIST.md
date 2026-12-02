@@ -57,9 +57,13 @@ Estado: **candidato a validación**, NO se considera publicado ni completamente 
 - [x] El gasto a crédito se reconoce en la fecha de compra, mientras que el abono afecta efectivo y deuda. Los abonos se excluyen de la vista estadística para no contabilizarlos dos veces.
 - [x] **Prueba local confirmada por el propietario**: flujo «Lo pagaré después» con alta, abono parcial, abono completo y verificación de que el gasto no se duplica (02/12/2026).
 - [ ] **Despliegue público pendiente**: confirmar además cambio de mes/espacio, compra en Alimentación, correcciones y disponible tras cada paso. No activar la bandera pública hasta completar estas verificaciones.
-- [ ] No hay edición/cancelación de compras a crédito en este primer incremento: evitar usar datos reales hasta decidir un flujo seguro de corrección que preserve trazabilidad.
+- [x] Corrección y anulación **solo para compras sin abonos**, con razón obligatoria, auditoría de antes/después y estado anulado (migración 017). Compras con abonos siguen bloqueadas para evitar distorsionar efectivo/deuda.
+- [x] Migración 017 aplicada al Supabase autorizado `dinero-libre`, versión `20261202083157`. Pruebas SQL con ROLLBACK realizadas antes y después: corrección, anulación, auditoría inmutable, prohibición si existen pagos y permisos entre espacios.
+- [x] React muestra opciones únicamente dentro del detalle, no en las filas. Incluye historial consultable y apartado secundario de anuladas, bajo `VITE_DEFERRED_CORRECTIONS_ENABLED`.
+- [ ] Probar en interfaz **corregir S/ 200 a S/ 150, cambiar categoría, comprobar saldo y gastos, anular una compra sin abonos y revisar historial**. Confirmar que una compra parcialmente pagada no ofrece corrección.
+- [ ] Definir recuperación segura de errores en compras que ya tienen abonos (reversiones), sin cancelar directamente movimientos de efectivo.
 - [ ] El módulo avanzado de tarjeta permanece desactivado; no eliminar tablas ni código de tarjeta.
-- [ ] No ejecutar `db push` indiscriminadamente: el historial remoto registra 014–016, pero falta conciliar 001–013.
+- [ ] No ejecutar `db push` indiscriminadamente: el historial remoto registra 014–017, pero falta conciliar 001–013.
 
 ## Pendientes de producto que NO deben pasar inadvertidos
 1. **Versionado efectivo de nombre, monto base y día de vencimiento**: incorporado en la migración 015 y conectado al frontend bajo bandera, pendiente de validación manual de pantalla. Las ediciones históricas anteriores a 015 no pueden reconstruirse; `is_active` tampoco tiene historial retroactivo.

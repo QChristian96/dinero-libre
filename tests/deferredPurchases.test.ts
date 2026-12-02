@@ -96,3 +96,27 @@ test('la corrección sin abonos actualiza el gasto y la deuda una sola vez', () 
   assert.equal(summarizeMonth(merged, '2026-12').expenseCents, 15_000n)
   assert.equal(merged[0].category_id, 'servicios')
 })
+
+test('dos espacios y dos meses mantienen separadas las compras, deudas y estadísticas', () => {
+  const january = { ...purchase, id: 'january', amount: '80.00', occurred_on: '2027-01-07', space_id: 'space-a' }
+  const foreign = { ...purchase, id: 'foreign', amount: '900.00', space_id: 'space-b' }
+  const all = [purchase, january, foreign]
+  const repayments: DeferredPayment[] = [
+    { ...payment('50.00', '2026-12-20', 'dec'), deferred_purchase_id: 'p1' },
+    { ...payment('30.00', '2027-01-20', 'jan'), deferred_purchase_id: 'p1' },
+    { ...payment('100.00', '2026-12-12', 'foreign'), deferred_purchase_id: 'foreign' },
+  ]
+  // El resumen de diciembre no debe incorporar enero, ni el espacio ajeno.
+  const categories: Category[] = [{ id: 'compras', name: 'Compras', transaction_type: 'expense' }]
+  const spaceAMovements = mergeMovements([], [], categories, 'space-a', all, [])
+  const spaceBMovements = mergeMovements([], [], categories, 'space-b', all, [])
+  assert.equal(summarizeMonth(spaceAMovements, '2026-12').expenseCents, 20_000n)
+  assert.equal(summarizeMonth(spaceAMovements, '2027-01').expenseCents, 8_000n)
+  assert.equal(summarizeMonth(spaceBMovements, '2026-12').expenseCents, 90_000n)
+  assert.equal(getDeferredRemainingCents(purchase, repayments, '2026-12-31'), 15_000n)
+  assert.equal(getDeferredRemainingCents(purchase, repayments, '2027-01-31'), 12_000n)
+  assert.equal(totalDeferredDebtCents(all.filter((p) => p.space_id === 'space-a'), repayments, '2026-12-31'), 15_000n)
+  assert.equal(totalDeferredDebtCents(all.filter((p) => p.space_id === 'space-a'), repayments, '2027-01-31'), 20_000n)
+  assert.equal(toDeferredSpending(all, 'space-a').length, 2)
+  assert.equal(toDeferredSpending(all, 'space-b').length, 1)
+})

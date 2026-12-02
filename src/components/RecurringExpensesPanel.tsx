@@ -550,6 +550,7 @@ function RecurringExpensesPanel({
                         is_active: nextActive,
                         amount_mode: expense.amount_mode,
                         starts_on: expense.starts_on,
+                        ends_on: expense.ends_on,
                       }))
                       if (!error && !nextActive) {
                         setSelectedExpenseIds((current) => current.filter((id) => id !== expense.id))

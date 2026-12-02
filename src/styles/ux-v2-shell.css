@@ -509,3 +509,30 @@
   .ux-v2 .recurring-card .recurring-status { grid-column: 1; }
   .ux-v2 .recurring-card .ux-pay-one { grid-column: 1; }
 }
+
+/* Plan > Ahorro: vista cotidiana de una única tarjeta y un único formulario. */
+.ux-v2 .ux-savings-simple { margin-top: 8px; }
+.ux-v2 .ux-savings-simple .section-heading { margin-bottom: 14px; }
+.ux-v2 .ux-savings-card,
+.ux-v2 .ux-savings-edit {
+  display: grid;
+  gap: 13px;
+  padding: 20px;
+  border: 1px solid var(--ux-border);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: var(--ux-shadow);
+}
+.ux-v2 .ux-savings-card > span { font-size: 12px; color: #697d94; }
+.ux-v2 .ux-savings-card > strong { font-size: 32px; color: #1d344f; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.ux-v2 .ux-savings-card > p,
+.ux-v2 .ux-savings-edit > p { margin: 0; color: #77879b; font-size: 12px; line-height: 1.55; }
+.ux-v2 .ux-savings-edit > label { display: grid; gap: 10px; font-size: 13px; font-weight: 750; color: #1d344f; }
+.ux-v2 .ux-savings-money { display: flex; align-items: center; gap: 9px; padding: 0 14px; border-radius: 12px; border: 1px solid #dce5ed; background: #f8faff; }
+.ux-v2 .ux-savings-money > span { font-size: 18px; font-weight: 800; }
+.ux-v2 .ux-savings-money > input { flex: 1; width: 100%; min-width: 0; min-height: 49px; background: transparent; border: 0; color: #1d344f; font-size: 24px; font-weight: 800; }
+.ux-v2 .ux-savings-primary { min-height: 47px; padding: 11px 14px; border: 0; border-radius: 12px; color: #fff; background: #1d344f; font-weight: 800; font-size: 13px; }
+.ux-v2 .ux-savings-primary:disabled { opacity: .55; }
+.ux-v2 .ux-savings-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ux-v2 .ux-savings-actions .ux-savings-primary { flex: 1; }
+.ux-v2 .ux-savings-remove { justify-self: center; color: #a95159; font-size: 11px; }

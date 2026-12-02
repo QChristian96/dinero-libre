@@ -61,7 +61,7 @@ export function mergeMovements(
 
   if (spaceId) {
     for (const purchase of deferredPurchases) {
-      if (purchase.space_id !== spaceId) continue
+      if (purchase.space_id !== spaceId || purchase.status === 'cancelled') continue
       items.push({
         id: `deferred:${purchase.id}`,
         operationId: `deferred:${purchase.id}`,

@@ -55,7 +55,8 @@ Estado: **candidato a validación**, NO se considera publicado ni completamente 
 - [x] SQL de seguridad 016 probado con transacciones `BEGIN/ROLLBACK` antes y después de aplicar: pagos parciales, total, sobrepago, pagos futuros, reintentos, inmovilidad de abonos, y acceso denegado a otros espacios. Sin datos ficticios persistentes.
 - [x] React: «Con mi dinero» / «Lo pagaré después» dentro del formulario actual; lista de compras pendientes en Plan → Obligaciones, con abonos desde una única ventana; operaciones ocultas bajo `VITE_DEFERRED_PURCHASES_ENABLED`.
 - [x] El gasto a crédito se reconoce en la fecha de compra, mientras que el abono afecta efectivo y deuda. Los abonos se excluyen de la vista estadística para no contabilizarlos dos veces.
-- [ ] **NO activar** `VITE_DEFERRED_PURCHASES_ENABLED=true` en despliegues públicos sin probar en cliente real alta, abono parcial y completo, cierre, cambio de mes/espacio, compra en Alimentación y disponible tras cada paso.
+- [x] **Prueba local confirmada por el propietario**: flujo «Lo pagaré después» con alta, abono parcial, abono completo y verificación de que el gasto no se duplica (02/12/2026).
+- [ ] **Despliegue público pendiente**: confirmar además cambio de mes/espacio, compra en Alimentación, correcciones y disponible tras cada paso. No activar la bandera pública hasta completar estas verificaciones.
 - [ ] No hay edición/cancelación de compras a crédito en este primer incremento: evitar usar datos reales hasta decidir un flujo seguro de corrección que preserve trazabilidad.
 - [ ] El módulo avanzado de tarjeta permanece desactivado; no eliminar tablas ni código de tarjeta.
 - [ ] No ejecutar `db push` indiscriminadamente: el historial remoto registra 014–016, pero falta conciliar 001–013.

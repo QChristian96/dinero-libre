@@ -13,6 +13,7 @@ export type MonthlyBudget = {
 }
 
 type BudgetState = {
+  scope: string
   budget: MonthlyBudget | null
   isLoading: boolean
   error: string | null
@@ -24,7 +25,8 @@ function getPeriod(monthValue: string) {
 }
 
 export function useBudget(spaceId: string | null, monthValue: string) {
-  const [state, setState] = useState<BudgetState>({ budget: null, isLoading: true, error: null })
+  const scope = `${spaceId ?? ''}:${monthValue}`
+  const [state, setState] = useState<BudgetState>({ scope: '', budget: null, isLoading: true, error: null })
   const [requestVersion, setRequestVersion] = useState(0)
   const { year, month } = getPeriod(monthValue)
 
@@ -32,31 +34,32 @@ export function useBudget(spaceId: string | null, monthValue: string) {
     let active = true
     const load = async () => {
       if (!spaceId) {
-        if (active) setState({ budget: null, isLoading: false, error: null })
+        if (active) setState({ scope, budget: null, isLoading: false, error: null })
         return
       }
       if (!supabase) {
-        if (active) setState({ budget: null, isLoading: false, error: 'No se pudo conectar con Supabase.' })
+        if (active) setState({ scope, budget: null, isLoading: false, error: 'No se pudo conectar con Supabase.' })
         return
       }
 
-      if (active) setState({ budget: null, isLoading: true, error: null })
+      if (active) setState({ scope, budget: null, isLoading: true, error: null })
       const { data, error } = await supabase.from('budgets').select('id, space_id, year, month, amount, created_by, created_at, updated_at').eq('space_id', spaceId).eq('year', year).eq('month', month).maybeSingle()
       if (!active) return
       if (error) {
-        setState({ budget: null, isLoading: false, error: 'No pudimos cargar el presupuesto de este período.' })
+        setState({ scope, budget: null, isLoading: false, error: 'No pudimos cargar el presupuesto de este período.' })
         return
       }
-      setState({ budget: data as MonthlyBudget | null, isLoading: false, error: null })
+      setState({ scope, budget: data as MonthlyBudget | null, isLoading: false, error: null })
     }
     void load()
     return () => { active = false }
-  }, [month, requestVersion, spaceId, year])
+  }, [month, requestVersion, scope, spaceId, year])
 
   const refresh = useCallback(() => setRequestVersion((version) => version + 1), [])
 
   const saveBudget = useCallback(async (amount: number) => {
     if (!supabase || !spaceId) return 'Selecciona un espacio antes de configurar el presupuesto.'
+    if (state.scope !== scope || state.isLoading || state.error) return 'Cambiaste de espacio o mes. Revisa el período antes de guardar.'
     if (!Number.isFinite(amount) || amount <= 0) return 'Ingresa un presupuesto mayor que cero.'
 
     if (state.budget) {
@@ -72,15 +75,17 @@ export function useBudget(spaceId: string | null, monthValue: string) {
     }
     refresh()
     return null
-  }, [month, refresh, spaceId, state.budget, year])
+  }, [month, refresh, scope, spaceId, state, year])
 
   const deleteBudget = useCallback(async () => {
-    if (!supabase || !state.budget) return 'No hay presupuesto para eliminar.'
+    if (!supabase || !spaceId || state.scope !== scope || state.isLoading || state.error) return 'Cambiaste de espacio o mes. Revisa el período antes de quitar el presupuesto.'
+    if (!state.budget) return 'No hay presupuesto para eliminar.'
     const { data, error } = await supabase.from('budgets').delete().eq('id', state.budget.id).select('id')
     if (error || !data?.length) return 'No pudimos eliminar el presupuesto. Es posible que ya no tengas permiso.'
     refresh()
     return null
-  }, [refresh, state.budget])
+  }, [refresh, scope, spaceId, state])
 
-  return { ...state, refresh, saveBudget, deleteBudget }
+  const current = state.scope === scope
+  return { ...state, budget: current ? state.budget : null, isLoading: state.isLoading || !current, refresh, saveBudget, deleteBudget }
 }

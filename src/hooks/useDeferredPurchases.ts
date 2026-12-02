@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import type { DeferredPurchase, DeferredPayment } from '../lib/deferredPurchases'
+import type { DeferredPurchase, DeferredPayment, DeferredPurchaseChange } from '../lib/deferredPurchases'
 
 export const DEFERRED_PURCHASES_ENABLED = import.meta.env.VITE_DEFERRED_PURCHASES_ENABLED === 'true'
 export const DEFERRED_CORRECTIONS_ENABLED = DEFERRED_PURCHASES_ENABLED && import.meta.env.VITE_DEFERRED_CORRECTIONS_ENABLED === 'true'
@@ -9,24 +9,25 @@ type State = {
   scope: string
   purchases: DeferredPurchase[]
   payments: DeferredPayment[]
+  changes: DeferredPurchaseChange[]
   isLoading: boolean
   error: string | null
 }
 
 export function useDeferredPurchases(spaceId: string | null) {
   const scope = `${spaceId ?? ''}:${DEFERRED_PURCHASES_ENABLED ? 'on' : 'off'}`
-  const [state, setState] = useState<State>({ scope: '', purchases: [], payments: [], isLoading: true, error: null })
+  const [state, setState] = useState<State>({ scope: '', purchases: [], payments: [], changes: [], isLoading: true, error: null })
   const requestRef = useRef(0)
 
   const reload = useCallback(async () => {
     const request = ++requestRef.current
     const current = () => requestRef.current === request
     if (!DEFERRED_PURCHASES_ENABLED || !spaceId) {
-      if (current()) setState({ scope, purchases: [], payments: [], isLoading: false, error: null })
+      if (current()) setState({ scope, purchases: [], payments: [], changes: [], isLoading: false, error: null })
       return true
     }
     if (!supabase) {
-      if (current()) setState({ scope, purchases: [], payments: [], isLoading: false, error: 'No se pudo conectar con Supabase.' })
+      if (current()) setState({ scope, purchases: [], payments: [], changes: [], isLoading: false, error: 'No se pudo conectar con Supabase.' })
       return false
     }
     setState((previous) => ({ ...previous, scope, isLoading: true, error: null }))
@@ -38,7 +39,7 @@ export function useDeferredPurchases(spaceId: string | null) {
       .order('occurred_on', { ascending: false })
     if (!current()) return false
     if (purchaseResult.error) {
-      setState({ scope, purchases: [], payments: [], isLoading: false, error: 'No pudimos consultar las compras pendientes. Comprueba la migración 016.' })
+      setState({ scope, purchases: [], payments: [], changes: [], isLoading: false, error: 'No pudimos consultar las compras pendientes. Comprueba la migración 016.' })
       return false
     }
     const purchases = (purchaseResult.data ?? []) as DeferredPurchase[]
@@ -50,10 +51,21 @@ export function useDeferredPurchases(spaceId: string | null) {
       : { data: [] as DeferredPayment[], error: null }
     if (!current()) return false
     if (result.error) {
-      setState({ scope, purchases: [], payments: [], isLoading: false, error: 'No pudimos consultar los abonos de tus compras.' })
+      setState({ scope, purchases: [], payments: [], changes: [], isLoading: false, error: 'No pudimos consultar los abonos de tus compras.' })
       return false
     }
-    setState({ scope, purchases, payments: (result.data ?? []) as DeferredPayment[], isLoading: false, error: null })
+    const changesResult = DEFERRED_CORRECTIONS_ENABLED && ids.length
+      ? await supabase.from('deferred_purchase_changes')
+        .select('id, deferred_purchase_id, action, reason, changed_at, changed_by, before_data, after_data')
+        .in('deferred_purchase_id', ids)
+        .order('changed_at', { ascending: false })
+      : { data: [] as DeferredPurchaseChange[], error: null }
+    if (!current()) return false
+    if (changesResult.error) {
+      setState({ scope, purchases: [], payments: [], changes: [], isLoading: false, error: 'No pudimos consultar el historial de correcciones.' })
+      return false
+    }
+    setState({ scope, purchases, payments: (result.data ?? []) as DeferredPayment[], changes: (changesResult.data ?? []) as DeferredPurchaseChange[], isLoading: false, error: null })
     return true
   }, [scope, spaceId])
 
@@ -152,6 +164,7 @@ export function useDeferredPurchases(spaceId: string | null) {
     correctionsEnabled: DEFERRED_CORRECTIONS_ENABLED,
     purchases: current ? state.purchases : [],
     payments: current ? state.payments : [],
+    changes: current ? state.changes : [],
     isLoading: state.isLoading || !current,
     error: current ? state.error : null,
     reload,

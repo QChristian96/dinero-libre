@@ -536,3 +536,33 @@
 .ux-v2 .ux-savings-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ux-v2 .ux-savings-actions .ux-savings-primary { flex: 1; }
 .ux-v2 .ux-savings-remove { justify-self: center; color: #a95159; font-size: 11px; }
+
+/* PWA: actualización consciente, sin recargar ni perder borradores. */
+.pwa-update-notice {
+  position: fixed;
+  z-index: 10010;
+  top: max(14px, env(safe-area-inset-top));
+  right: 14px;
+  left: 14px;
+  max-width: 410px;
+  margin-left: auto;
+  display: grid;
+  gap: 12px;
+  padding: 15px 16px;
+  border: 1px solid #d9e4f0;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 12px 38px rgba(21, 40, 59, .17);
+  color: #213750;
+}
+.pwa-update-message { display: grid; gap: 5px; }
+.pwa-update-message strong { font-size: 13px; line-height: 1.45; }
+.pwa-update-message span { font-size: 12px; color: #62758d; line-height: 1.5; }
+.pwa-update-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.pwa-update-actions button { border: 0; border-radius: 10px; padding: 9px 13px; font-weight: 750; font-size: 12px; min-height: 39px; }
+.pwa-update-later { color: #48637b; background: #eef2f7; }
+.pwa-update-now { color: #fff; background: #1d344f; }
+.pwa-update-actions button:focus-visible { outline: 3px solid #70a3dc; outline-offset: 2px; }
+@media (max-width: 420px) {
+  .pwa-update-notice { right: 10px; left: 10px; padding: 12px; }
+}

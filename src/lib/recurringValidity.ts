@@ -1,4 +1,4 @@
-export type RecurringApplicability = 'applies' | 'not_started' | 'unknown'
+export type RecurringApplicability = 'applies' | 'not_started' | 'ended' | 'unknown'
 
 export function monthToStartDate(month: string) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return null
@@ -10,10 +10,12 @@ export function startDateToMonth(startsOn: string | null | undefined) {
   return startsOn.slice(0, 7)
 }
 
-export function getRecurringApplicability(startsOn: string | null | undefined, month: string): RecurringApplicability {
+export function getRecurringApplicability(startsOn: string | null | undefined, month: string, endsOn?: string | null): RecurringApplicability {
   const startMonth = startDateToMonth(startsOn)
-  if (!startMonth) return 'unknown'
-  return month < startMonth ? 'not_started' : 'applies'
+  const endMonth = startDateToMonth(endsOn)
+  if (startMonth && month < startMonth) return 'not_started'
+  if (endMonth && month > endMonth) return 'ended'
+  return startMonth ? 'applies' : 'unknown'
 }
 
 export function getEarliestPaymentMonth(payments: Array<{ year: number; month: number }>) {

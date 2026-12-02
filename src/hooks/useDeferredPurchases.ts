@@ -30,7 +30,7 @@ export function useDeferredPurchases(spaceId: string | null) {
     }
     setState((previous) => ({ ...previous, scope, isLoading: true, error: null }))
     const purchaseResult = await supabase.from('deferred_purchases')
-      .select('id, space_id, amount, category_id, description, occurred_on, due_on, created_by, created_at')
+      .select('id, space_id, amount, category_id, description, occurred_on, due_on, created_by, created_at, status, updated_at')
       .eq('space_id', spaceId)
       .order('occurred_on', { ascending: false })
     if (!current()) return false
@@ -108,6 +108,41 @@ export function useDeferredPurchases(spaceId: string | null) {
     return null
   }, [reload, scope, spaceId, state.error, state.isLoading, state.purchases, state.scope])
 
+  const changePurchase = useCallback(async (input: {
+    id: string
+    action: 'correct' | 'cancel'
+    reason: string
+    amountCents?: bigint
+    categoryId?: string
+    description?: string | null
+    occurredOn?: string
+    dueOn?: string | null
+  }) => {
+    if (!DEFERRED_PURCHASES_ENABLED) return 'Esta función todavía no está habilitada.'
+    if (!supabase || !spaceId || state.scope !== scope || state.isLoading || state.error) return 'Espera a que termine de cargar el espacio.'
+    const purchase = state.purchases.find((item) => item.id === input.id)
+    if (!purchase || purchase.status === 'cancelled') return 'Esta compra ya no está disponible.'
+    if (state.payments.some((payment) => payment.deferred_purchase_id === input.id)) return 'Esta compra ya tiene abonos. Primero es necesario resolver esos pagos.'
+    const { error } = await supabase.rpc('change_deferred_purchase', {
+      p_purchase_id: input.id,
+      p_action: input.action,
+      p_reason: input.reason,
+      p_amount_cents: input.action === 'correct' ? input.amountCents?.toString() ?? null : null,
+      p_category_id: input.action === 'correct' ? input.categoryId ?? null : null,
+      p_description: input.action === 'correct' ? input.description ?? null : null,
+      p_occurred_on: input.action === 'correct' ? input.occurredOn ?? null : null,
+      p_due_on: input.action === 'correct' ? input.dueOn ?? null : null,
+    })
+    if (error) {
+      if (/repayments|correction requires/i.test(error.message)) return 'Esta compra tiene abonos y no se puede cambiar directamente.'
+      if (/already cancelled/i.test(error.message)) return 'Esta compra ya fue anulada.'
+      if (error.code === '42501') return 'No tienes permiso para cambiar esta compra.'
+      return 'No pudimos guardar la corrección. Revisa los datos y vuelve a intentarlo.'
+    }
+    await reload()
+    return null
+  }, [reload, scope, spaceId, state.error, state.isLoading, state.payments, state.purchases, state.scope])
+
   const current = state.scope === scope
   return {
     enabled: DEFERRED_PURCHASES_ENABLED,
@@ -119,5 +154,6 @@ export function useDeferredPurchases(spaceId: string | null) {
     refresh: reload,
     createPurchase,
     recordPayment,
+    changePurchase,
   }
 }

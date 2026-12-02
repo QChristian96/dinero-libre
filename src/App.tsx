@@ -136,6 +136,9 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
   const [section, setSection] = useState<Section>('inicio')
   const [planningTab, setPlanningTab] = useState<PlanningTab>('presupuestos')
   const [formOpen, setFormOpen] = useState(false)
+  const [formType, setFormType] = useState<TransactionType>('expense')
+  const [quickMenuOpen, setQuickMenuOpen] = useState(false)
+  const [quickObligationOpen, setQuickObligationOpen] = useState(false)
   const [transactionNotice, setTransactionNotice] = useState<string | null>(null)
   const [selectedMonth, setSelectedMonth] = useState(getLocalMonthValue)
   const spaces = useSpaces(userId)
@@ -179,7 +182,9 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
   const movementsError = transactions.error
 
   const closeForm = () => setFormOpen(false)
-  const openForm = () => {
+  const openForm = (type: TransactionType = 'expense') => {
+    setQuickMenuOpen(false)
+    setFormType(type)
     if (!spaces.selectedSpace) {
       setTransactionNotice('Selecciona un espacio antes de registrar un movimiento.')
       return
@@ -237,6 +242,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
     return transactionsSynced && recurringSynced && accumulatedSynced && cardSynced
   }
   const navigate = (nextSection: Section) => {
+    setQuickMenuOpen(false)
     setSection(nextSection)
     if (nextSection === 'inicio') {
       transactions.refresh()
@@ -328,9 +334,23 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
         /> : section === 'configuracion' ? <SpacesPanel userId={userId} userEmail={userEmail} displayName={userDisplayName} spaces={spaces.spaces} selectedSpace={spaces.selectedSpace} isLoading={spaces.isLoading} error={spaces.error} onRetry={spaces.retry} onSelectSpace={spaces.selectSpace} onUserUpdated={onUserUpdated} onSignOut={signOut} /> : <EmptySection section={section} onOpenForm={openForm} onSignOut={signOut} />}
       </main>
 
-      {!formOpen && section !== 'configuracion' && <button className="floating-add" onClick={openForm} aria-label="Registrar movimiento"><Icon name="plus" size={25} /></button>}
+      {!formOpen && !quickObligationOpen && section !== 'configuracion' && <button type="button" className="floating-add" onClick={() => setQuickMenuOpen(true)} aria-label="Abrir registro rápido" aria-haspopup="dialog"><Icon name="plus" size={25} /></button>}
       <nav className="bottom-nav" aria-label="Navegación móvil">{mobileNavItems.map((item) => <NavButton key={item.id} item={item} active={section === item.id} onClick={() => navigate(item.id)} />)}</nav>
+      {quickMenuOpen && <QuickActionMenu
+        onClose={() => setQuickMenuOpen(false)}
+        onExpense={() => openForm('expense')}
+        onIncome={() => openForm('income')}
+        onObligation={() => { setQuickMenuOpen(false); setQuickObligationOpen(true) }}
+        onSavings={() => { setQuickMenuOpen(false); setPlanningTab('ahorro'); navigate('planificacion') }}
+      />}
+      {quickObligationOpen && <QuickObligationForm
+        spaceName={spaces.selectedSpace?.name ?? null}
+        validityEnabled={recurringExpenses.validityEnabled}
+        onClose={() => setQuickObligationOpen(false)}
+        onSave={recurringExpenses.createExpense}
+      />}
       {formOpen && spaces.selectedSpace && <MovementForm
+        initialType={formType}
         spaceName={spaces.selectedSpace.name}
         categories={transactions.categories}
         recentTransactions={transactions.transactions}
@@ -343,6 +363,103 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
         onSubmit={saveTransaction}
         onSubmitCard={saveCreditCardConsumption}
       />}
+    </div>
+  )
+}
+
+
+function QuickActionMenu({ onClose, onExpense, onIncome, onObligation, onSavings }: { onClose: () => void; onExpense: () => void; onIncome: () => void; onObligation: () => void; onSavings: () => void }) {
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [onClose])
+  const actions = [
+    { emoji: '🛒', title: 'Gasto', help: 'Una compra o pago del día', onClick: onExpense },
+    { emoji: '💸', title: 'Ingreso', help: 'Dinero que recibiste', onClick: onIncome },
+    { emoji: '📅', title: 'Obligación', help: 'Internet, alquiler, luz y más', onClick: onObligation },
+    { emoji: '🎯', title: 'Ahorro mensual', help: 'Configura cuánto separar cada mes', onClick: onSavings },
+  ]
+  return (
+    <div className="ux-quick-backdrop" role="presentation" onMouseDown={onClose}>
+      <section className="ux-quick-sheet" role="dialog" aria-modal="true" aria-labelledby="ux-quick-title" onMouseDown={(event) => event.stopPropagation()}>
+        <div className="ux-sheet-handle" aria-hidden="true" />
+        <div className="ux-quick-heading"><h2 id="ux-quick-title">¿Qué quieres registrar?</h2><button type="button" onClick={onClose} aria-label="Cerrar registro rápido">×</button></div>
+        <div className="ux-quick-actions">
+          {actions.map((action) => <button type="button" key={action.title} onClick={action.onClick} className="ux-quick-action"><span className="ux-quick-emoji" aria-hidden="true">{action.emoji}</span><span><strong>{action.title}</strong><small>{action.help}</small></span><span aria-hidden="true">›</span></button>)}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function QuickObligationForm({ spaceName, validityEnabled, onClose, onSave }: {
+  spaceName: string | null
+  validityEnabled: boolean
+  onClose: () => void
+  onSave: ReturnType<typeof useRecurringExpenses>['createExpense']
+}) {
+  const [name, setName] = useState('')
+  const [amount, setAmount] = useState('')
+  const [dueDay, setDueDay] = useState('15')
+  const [variable, setVariable] = useState(false)
+  const [advanced, setAdvanced] = useState(false)
+  const [startMonth, setStartMonth] = useState(getLocalMonthValue)
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const submission = useRef(false)
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !submission.current) onClose() }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [onClose])
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (submission.current) return
+    const numericAmount = parsePositiveAmount(amount)
+    const day = Number(dueDay)
+    if (!spaceName) { setError('Selecciona un espacio antes de registrar una obligación.'); return }
+    if (!name.trim()) { setError('Escribe qué necesitas pagar.'); return }
+    if (numericAmount === null) { setError('Ingresa un importe válido mayor que cero.'); return }
+    if (!Number.isInteger(day) || day < 1 || day > 31) { setError('Selecciona un día de vencimiento entre 1 y 31.'); return }
+    if (validityEnabled && !/^\d{4}-\d{2}$/.test(startMonth)) { setError('Selecciona un mes de inicio válido.'); return }
+    submission.current = true
+    setSaving(true)
+    setError(null)
+    try {
+      const result = await onSave({
+        name: name.trim(),
+        planned_amount: numericAmount,
+        due_day: day,
+        is_active: true,
+        amount_mode: variable ? 'variable' : 'fixed',
+        starts_on: validityEnabled ? `${startMonth}-01` : null,
+      })
+      if (result) setError(result)
+      else onClose()
+    } catch {
+      setError('No pudimos guardar la obligación. Inténtalo de nuevo.')
+    } finally {
+      submission.current = false
+      setSaving(false)
+    }
+  }
+  return (
+    <div className="ux-quick-backdrop" role="presentation" onMouseDown={() => { if (!saving) onClose() }}>
+      <section className="ux-quick-sheet ux-obligation-sheet" role="dialog" aria-modal="true" aria-labelledby="ux-obligation-title" onMouseDown={(event) => event.stopPropagation()}>
+        <div className="ux-sheet-handle" aria-hidden="true" />
+        <div className="ux-quick-heading"><h2 id="ux-obligation-title">Nueva obligación</h2><button type="button" onClick={onClose} disabled={saving} aria-label="Cerrar">×</button></div>
+        <p className="ux-obligation-subtitle">Registra una vez, recuérdalo cada mes.</p>
+        <form onSubmit={(event) => void submit(event)} className="ux-obligation-fields">
+          <label>¿Qué debes pagar?<input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Ej. Internet, alquiler, luz" maxLength={120} disabled={saving} required /></label>
+          <div className="ux-obligation-two"><label>¿Cuánto?<span className="ux-currency-field"><span>S/</span><input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" disabled={saving} required /></span></label><label>Día de pago<input type="number" min="1" max="31" value={dueDay} onChange={(event) => setDueDay(event.target.value)} disabled={saving} required /></label></div>
+          <button type="button" className="ux-advanced-toggle" aria-expanded={advanced} onClick={() => setAdvanced((value) => !value)}>Más opciones <span aria-hidden="true">{advanced ? '⌃' : '⌄'}</span></button>
+          {advanced && <div className="ux-obligation-advanced"><label className="ux-advanced-check"><input type="checkbox" checked={variable} onChange={(event) => setVariable(event.target.checked)} disabled={saving} /><span><strong>El importe cambia cada mes</strong><small>Ideal para recibos de luz y agua</small></span></label>{validityEnabled && <label>Empieza en el mes<input type="month" value={startMonth} onChange={(event) => setStartMonth(event.target.value)} disabled={saving} required /></label>}</div>}
+          <p className="ux-obligation-footnote">Crear la obligación no registra un gasto. Se contabilizará cuando confirmes el pago.</p>
+          {error && <p className="ux-quick-error" role="alert">{error}</p>}
+          <button className="ux-quick-save" disabled={saving || !spaceName} type="submit">{saving ? 'Guardando…' : 'Agregar obligación'}</button>
+        </form>
+      </section>
     </div>
   )
 }
@@ -434,8 +551,8 @@ function EmptySection({ section, onOpenForm, onSignOut }: { section: Section; on
   return <section className="empty-page"><p className="eyebrow">PRÓXIMAMENTE</p><h1>{content[0]}</h1><div className="empty-illustration"><Icon name={section === 'movimientos' ? 'movement' : section === 'planificacion' ? 'chart' : 'settings'} size={34} /></div><h2>Aún no hay nada por aquí</h2><p>{content[1]}</p>{section === 'movimientos' && <button className="new-movement" onClick={onOpenForm}><Icon name="plus" size={19} /> Registrar movimiento</button>}{section === 'configuracion' && <button className="new-movement" onClick={onSignOut}>Cerrar sesión</button>}</section>
 }
 
-function MovementForm({ spaceName, categories, recentTransactions, creditCardEnabled, creditCardName, hasCreditCard, creditCardLoading, creditCardError, onClose, onSubmit, onSubmitCard }: { spaceName: string; categories: Category[]; recentTransactions: FinancialTransaction[]; creditCardEnabled: boolean; creditCardName: string | null; hasCreditCard: boolean; creditCardLoading: boolean; creditCardError: string | null; onClose: () => void; onSubmit: (input: TransactionInput) => Promise<string | null>; onSubmitCard: (input: Omit<CreditCardConsumptionInput, 'recurring_expense_id'>) => Promise<string | null> }) {
-  const [transactionType, setTransactionType] = useState<TransactionType>('expense')
+function MovementForm({ initialType, spaceName, categories, recentTransactions, creditCardEnabled, creditCardName, hasCreditCard, creditCardLoading, creditCardError, onClose, onSubmit, onSubmitCard }: { initialType: TransactionType; spaceName: string; categories: Category[]; recentTransactions: FinancialTransaction[]; creditCardEnabled: boolean; creditCardName: string | null; hasCreditCard: boolean; creditCardLoading: boolean; creditCardError: string | null; onClose: () => void; onSubmit: (input: TransactionInput) => Promise<string | null>; onSubmitCard: (input: Omit<CreditCardConsumptionInput, 'recurring_expense_id'>) => Promise<string | null> }) {
+  const [transactionType, setTransactionType] = useState<TransactionType>(initialType)
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'credit_card'>('cash')
   const [categoryId, setCategoryId] = useState('')
   const [mealType, setMealType] = useState<MealType | ''>('')

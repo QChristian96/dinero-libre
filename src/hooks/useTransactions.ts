@@ -110,7 +110,7 @@ export function useTransactions(spaceId: string | null, periodKey = '') {
       // no puede reportarse como movimiento guardado.
       const { data: existing, error: lookupError } = await supabase
         .from('transactions')
-        .select('space_id, transaction_type, amount, category_id, description, occurred_on')
+        .select(`space_id, transaction_type, amount, category_id, description, occurred_on${CATEGORY_BUDGETS_ENABLED ? ', meal_type' : ''}`)
         .eq('space_id', spaceId)
         .eq('idempotency_key', input.idempotency_key)
         .maybeSingle()
@@ -121,6 +121,7 @@ export function useTransactions(spaceId: string | null, periodKey = '') {
         && existing.category_id === input.category_id
         && (existing.description ?? null) === (input.description?.trim() || null)
         && existing.occurred_on === input.occurred_on
+        && (!CATEGORY_BUDGETS_ENABLED || (existing.meal_type ?? null) === (input.meal_type ?? null))
       if (!sameMovement) return 'Esta operación ya existe con otros datos. Revisa los movimientos antes de volver a guardarla.'
       refresh()
       return null

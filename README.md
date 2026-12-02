@@ -129,6 +129,16 @@ Sin la nueva bandera, el frontend no consulta ni envía `ends_on`, y la opción
 vencimiento y otros atributos con vigencia temporal aún está pendiente; no
 confundir un pago histórico inmutable con la versión histórica del formulario.
 
+**Estado del proyecto remoto conectado (2 de diciembre de 2026):** la migración
+014 ya fue aplicada con autorización del propietario en Supabase `dinero-libre`,
+versión remota `20261202060224`. Se ejecutó el archivo SQL de pruebas 014
+dentro de una transacción con `ROLLBACK`: los 14 registros de obligaciones y
+13 vínculos históricos existentes permanecieron sin cambios; no quedaron datos
+ficticios de la prueba. El despliegue público y el archivo local `.env.local`
+**no** se actualizaron con esta bandera. Las migraciones previas 001–013
+existen como esquema, pero no aparecen en el historial administrado del
+proyecto; no ejecutar automáticamente `db push` hasta conciliar esa diferencia.
+
 La migración `supabase/migrations/012_credit_card_mvp.sql` prepara el modelo y
 las operaciones seguras del MVP de tarjeta de crédito. La interfaz permanece
 desactivada por defecto y se habilita solo con:

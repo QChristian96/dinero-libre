@@ -101,7 +101,8 @@
 .ux-v2 .floating-add {
   right: auto;
   left: 50%;
-  bottom: calc(58px + env(safe-area-inset-bottom));
+  /* El borde inferior del botón queda por encima de la barra, sin cubrir Movimientos. */
+  bottom: calc(96px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   width: 51px;
   height: 51px;
@@ -136,4 +137,126 @@
   .ux-v2 .header-selectors .ux-home-avatar {
     justify-self: end;
   }
+}
+
+/* Acciones rápidas: hoja inferior sobre la app, sin navegación adicional. */
+.ux-v2 .ux-quick-backdrop {
+  position: fixed;
+  z-index: 65;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(14, 30, 49, .44);
+  animation: ux-backdrop-in .18s ease-out both;
+}
+.ux-v2 .ux-quick-sheet {
+  width: min(100%, 560px);
+  max-height: min(92dvh, 780px);
+  overflow-y: auto;
+  padding: 9px 19px max(23px, calc(16px + env(safe-area-inset-bottom)));
+  border-radius: 24px 24px 0 0;
+  background: #fff;
+  box-shadow: 0 -18px 52px rgba(15,34,57,.22);
+  animation: ux-sheet-in .28s var(--ux-ease) both;
+  overscroll-behavior: contain;
+}
+.ux-v2 .ux-sheet-handle {
+  width: 40px;
+  height: 4px;
+  margin: 0 auto 20px;
+  border-radius: 5px;
+  background: #dde3ee;
+}
+.ux-v2 .ux-quick-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 17px;
+}
+.ux-v2 .ux-quick-heading h2 {
+  margin: 0;
+  font-size: 20px;
+  color: var(--ux-text);
+  letter-spacing: -.035em;
+}
+.ux-v2 .ux-quick-heading button {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border: 0;
+  border-radius: 50%;
+  color: #53647b;
+  background: #f0f3f9;
+  font-size: 23px;
+}
+.ux-v2 .ux-quick-actions { display: grid; gap: 8px; }
+.ux-v2 .ux-quick-action {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 68px;
+  gap: 12px;
+  padding: 10px 13px;
+  border: 1px solid var(--ux-border);
+  border-radius: 14px;
+  color: var(--ux-text);
+  background: #fff;
+  text-align: left;
+  transition: border-color .18s, background .18s, transform .18s;
+}
+.ux-v2 .ux-quick-action:active { transform: scale(.985); }
+.ux-v2 .ux-quick-action:hover { border-color: #c7d5e9; background: #fafcff; }
+.ux-v2 .ux-quick-emoji {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  flex: 0 0 43px;
+  border-radius: 13px;
+  background: #eaf0fc;
+  font-size: 22px;
+}
+.ux-v2 .ux-quick-action:nth-child(1) .ux-quick-emoji { background: #fbe6ea; }
+.ux-v2 .ux-quick-action:nth-child(2) .ux-quick-emoji { background: #e3f8ee; }
+.ux-v2 .ux-quick-action:nth-child(3) .ux-quick-emoji { background: #e9e9fe; }
+.ux-v2 .ux-quick-action:nth-child(4) .ux-quick-emoji { background: #fff1e3; }
+.ux-v2 .ux-quick-action > span:nth-child(2) { flex: 1; min-width: 0; }
+.ux-v2 .ux-quick-action strong { display: block; font-size: 14px; }
+.ux-v2 .ux-quick-action small { display: block; margin-top: 3px; color: var(--ux-muted); font-size: 11px; }
+.ux-v2 .ux-quick-action > span:last-child { color: #9aa5b8; font-size: 24px; }
+.ux-v2 .ux-obligation-subtitle { margin: -9px 0 20px; color: var(--ux-muted); font-size: 12px; }
+.ux-v2 .ux-obligation-fields { display: grid; gap: 15px; }
+.ux-v2 .ux-obligation-fields label { display: grid; gap: 7px; color: var(--ux-text); font-size: 12px; font-weight: 700; }
+.ux-v2 .ux-obligation-fields input:not([type="checkbox"]) {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 12px;
+  border: 1px solid #d9e1ed;
+  border-radius: 12px;
+  color: var(--ux-text);
+  background: #fafbfe;
+  font-size: 16px;
+}
+.ux-v2 .ux-obligation-two { display: grid; grid-template-columns: 1.2fr .8fr; gap: 12px; }
+.ux-v2 .ux-currency-field { display: flex; align-items: center; border: 1px solid #d9e1ed; border-radius: 12px; background: #fafbfe; }
+.ux-v2 .ux-currency-field > span { padding-left: 12px; font-size: 15px; }
+.ux-v2 .ux-currency-field input { border: 0 !important; background: transparent !important; min-width: 0; }
+.ux-v2 .ux-advanced-toggle { display: flex; justify-content: space-between; border: 0; background: transparent; padding: 8px 0; color: #315f88; font-size: 12px; font-weight: 750; }
+.ux-v2 .ux-obligation-advanced { display: grid; gap: 12px; padding: 12px; border-radius: 13px; background: #f5f7fc; }
+.ux-v2 .ux-advanced-check { display: flex !important; align-items: center; gap: 9px; }
+.ux-v2 .ux-advanced-check input { width: 18px; height: 18px; }
+.ux-v2 .ux-advanced-check small { display: block; margin-top: 4px; color: var(--ux-muted); font-size: 11px; }
+.ux-v2 .ux-obligation-footnote { margin: 0; color: var(--ux-muted); line-height: 1.5; font-size: 11px; }
+.ux-v2 .ux-quick-error { padding: 9px; margin: 0; border-radius: 9px; color: #ac3647; background: #ffeff1; font-size: 12px; }
+.ux-v2 .ux-quick-save { min-height: 48px; border: 0; border-radius: 13px; color: #fff; background: var(--ux-navy); font-weight: 800; font-size: 14px; }
+.ux-v2 .ux-quick-save:disabled { opacity: .5; cursor: not-allowed; }
+@keyframes ux-sheet-in { from { transform: translateY(110%); } to { transform: translateY(0); } }
+@keyframes ux-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@media (min-width: 800px) {
+  .ux-v2 .ux-quick-sheet { margin: 0 auto 20px; border-radius: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ux-v2 .ux-quick-sheet, .ux-v2 .ux-quick-backdrop { animation: none; }
 }

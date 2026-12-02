@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { toCents } from '../lib/financialSummary'
 import { CATEGORY_BUDGETS_ENABLED } from '../lib/features'
 import type { MealType } from '../lib/mealTypes'
 import { fetchAllTransactionPages } from '../lib/transactionPagination'
@@ -104,7 +105,27 @@ export function useTransactions(spaceId: string | null, periodKey = '') {
       ...(CATEGORY_BUDGETS_ENABLED ? { meal_type: input.meal_type ?? null } : {}),
     }
     const { error } = await supabase.from('transactions').insert(payload)
-    if (error && error.code !== '23505') return 'No pudimos guardar el movimiento. Verifica los datos e inténtalo nuevamente.'
+    if (error?.code === '23505') {
+      // Un reintento idéntico es correcto; una colisión con datos diferentes
+      // no puede reportarse como movimiento guardado.
+      const { data: existing, error: lookupError } = await supabase
+        .from('transactions')
+        .select('space_id, transaction_type, amount, category_id, description, occurred_on')
+        .eq('space_id', spaceId)
+        .eq('idempotency_key', input.idempotency_key)
+        .maybeSingle()
+      if (lookupError || !existing) return 'No pudimos confirmar este movimiento. Actualiza la lista antes de reintentar.'
+      const sameMovement = existing.space_id === spaceId
+        && existing.transaction_type === input.transaction_type
+        && toCents(existing.amount) === toCents(input.amount)
+        && existing.category_id === input.category_id
+        && (existing.description ?? null) === (input.description?.trim() || null)
+        && existing.occurred_on === input.occurred_on
+      if (!sameMovement) return 'Esta operación ya existe con otros datos. Revisa los movimientos antes de volver a guardarla.'
+      refresh()
+      return null
+    }
+    if (error) return 'No pudimos guardar el movimiento. Verifica los datos e inténtalo nuevamente.'
     refresh()
     return null
   }, [refresh, spaceId])

@@ -182,7 +182,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
   const movementsError = transactions.error
 
   const closeForm = () => setFormOpen(false)
-  const openForm = (type: TransactionType = 'expense') => {
+  const openMovement = (type: TransactionType) => {
     setQuickMenuOpen(false)
     setFormType(type)
     if (!spaces.selectedSpace) {
@@ -191,6 +191,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
     }
     setFormOpen(true)
   }
+  const openForm = () => openMovement('expense')
   const saveTransaction = async (input: TransactionInput) => {
     const error = await transactions.createTransaction(input)
     if (error) return error
@@ -338,8 +339,8 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
       <nav className="bottom-nav" aria-label="Navegación móvil">{mobileNavItems.map((item) => <NavButton key={item.id} item={item} active={section === item.id} onClick={() => navigate(item.id)} />)}</nav>
       {quickMenuOpen && <QuickActionMenu
         onClose={() => setQuickMenuOpen(false)}
-        onExpense={() => openForm('expense')}
-        onIncome={() => openForm('income')}
+        onExpense={() => openMovement('expense')}
+        onIncome={() => openMovement('income')}
         onObligation={() => { setQuickMenuOpen(false); setQuickObligationOpen(true) }}
         onSavings={() => { setQuickMenuOpen(false); setPlanningTab('ahorro'); navigate('planificacion') }}
       />}

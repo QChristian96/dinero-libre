@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { formatPen, toCents } from '../lib/financialSummary'
+import { getLocalDateValue } from '../lib/transactionForm'
 import { getDeferredRemainingCents, type DeferredPurchase, type DeferredPayment } from '../lib/deferredPurchases'
 
 type Props = {
   purchases: DeferredPurchase[]
   payments: DeferredPayment[]
-  month: string
   isLoading: boolean
   error: string | null
   onRetry: () => void
@@ -13,14 +13,16 @@ type Props = {
   onPaid: () => void
 }
 
-function DeferredPurchasesPanel({ purchases, payments, month, isLoading, error, onRetry, onPay, onPaid }: Props) {
+function DeferredPurchasesPanel({ purchases, payments, isLoading, error, onRetry, onPay, onPaid }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const [amount, setAmount] = useState('')
-  const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [paymentDate, setPaymentDate] = useState(getLocalDateValue)
   const [key, setKey] = useState(() => crypto.randomUUID())
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  const cutoff = `${month}-${new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate().toString().padStart(2, '0')}`
+  // Esta lista representa lo que queda por pagar HOY, aunque la persona
+  // esté consultando otro mes histórico en Plan.
+  const cutoff = getLocalDateValue()
   const active = purchases.filter((purchase) => getDeferredRemainingCents(purchase, payments, cutoff) > 0n)
   const purchase = active.find((item) => item.id === selected) ?? null
   const pending = purchase ? getDeferredRemainingCents(purchase, payments, cutoff) : 0n
@@ -29,7 +31,7 @@ function DeferredPurchasesPanel({ purchases, payments, month, isLoading, error, 
     const remaining = getDeferredRemainingCents(item, payments, cutoff)
     setSelected(item.id)
     setAmount((Number(remaining) / 100).toFixed(2))
-    setPaymentDate(new Date().toISOString().slice(0, 10))
+    setPaymentDate(getLocalDateValue())
     setKey(crypto.randomUUID())
     setMessage(null)
   }

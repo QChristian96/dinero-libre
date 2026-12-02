@@ -92,3 +92,63 @@ drop trigger if exists reject_card_payment_after_recurring_end on public.credit_
 create trigger reject_card_payment_after_recurring_end
   before insert on public.credit_card_recurring_expense_payments
   for each row execute function public.reject_payment_after_recurring_end();
+
+-- Un importe mensual específico tampoco debe configurarse después del fin.
+-- Se aplica a INSERT/UPDATE, sin sustituir los triggers de seguridad de 011.
+create or replace function public.reject_monthly_amount_after_recurring_end()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  last_month date;
+begin
+  select ends_on into last_month
+  from public.recurring_expenses
+  where id = new.recurring_expense_id;
+
+  if last_month is not null and make_date(new.year, new.month, 1) > last_month then
+    raise exception 'Monthly amount is after recurring expense end month'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.reject_monthly_amount_after_recurring_end() from public, anon, authenticated;
+
+drop trigger if exists reject_monthly_amount_after_recurring_end on public.recurring_expense_monthly_amounts;
+create trigger reject_monthly_amount_after_recurring_end
+  before insert or update on public.recurring_expense_monthly_amounts
+  for each row execute function public.reject_monthly_amount_after_recurring_end();
+
+-- No acortar el fin si existen previsiones mensuales posteriores.
+create or replace function public.validate_recurring_end_month()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.ends_on is null then return new; end if;
+
+  if exists (
+    select 1 from public.recurring_expense_payments p
+    where p.recurring_expense_id = new.id
+      and make_date(p.year, p.month, 1) > new.ends_on
+  ) or exists (
+    select 1 from public.credit_card_recurring_expense_payments cp
+    where cp.recurring_expense_id = new.id
+      and make_date(cp.year, cp.month, 1) > new.ends_on
+  ) or exists (
+    select 1 from public.recurring_expense_monthly_amounts am
+    where am.recurring_expense_id = new.id
+      and make_date(am.year, am.month, 1) > new.ends_on
+  ) then
+    raise exception 'Cannot end recurring expense before existing payments or monthly amounts'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.validate_recurring_end_month() from public, anon, authenticated;

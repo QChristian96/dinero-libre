@@ -185,12 +185,12 @@ function RecurringExpensesPanel({
     const status = getRecurringStatus(expense.is_active, isPaid, dueDate)
     const applicability = validityEnabled ? getRecurringApplicability(expense.starts_on, month, expense.ends_on) : 'applies'
     const startMonth = startDateToMonth(expense.starts_on)
-    const statusLabel = !expense.is_active ? 'inactivo' : cardPayment ? 'pagado TC' : isPaid ? 'pagado' : applicability === 'not_started' ? 'aún no inicia' : applicability === 'ended' ? 'finalizada' : status
-    const statusClass = !expense.is_active ? 'inactivo' : isPaid ? 'pagado' : applicability === 'not_started' ? 'programada' : applicability === 'ended' ? 'inactivo' : status
+    const statusLabel = cardPayment ? 'pagado TC' : isPaid ? 'pagado' : !expense.is_active ? 'archivada' : applicability === 'not_started' ? 'aún no inicia' : applicability === 'ended' ? 'finalizada' : status
+    const statusClass = isPaid ? 'pagado' : !expense.is_active ? 'inactivo' : applicability === 'not_started' ? 'programada' : applicability === 'ended' ? 'inactivo' : status
     return { expense, payment, cardPayment, paidCents, plannedCents, referenceCents, hasMonthlyAmount, dueDate, status, applicability, startMonth, statusLabel, statusClass }
   })
   const visibleExpenseRows = expenseRows
-    .filter(({ expense, payment, cardPayment, applicability }) => filter === 'archived' ? !expense.is_active : expense.is_active && (filter === 'all' || (filter === 'paid' ? Boolean(payment || cardPayment) : !payment && !cardPayment && applicability !== 'not_started' && applicability !== 'ended')))
+    .filter(({ expense, payment, cardPayment, applicability }) => filter === 'archived' ? !expense.is_active : filter === 'paid' ? Boolean(payment || cardPayment) : filter === 'all' ? ((expense.is_active && applicability !== 'ended') || Boolean(payment || cardPayment)) : expense.is_active && !payment && !cardPayment && applicability !== 'not_started' && applicability !== 'ended'
     .sort((left, right) => {
       const rank = (row: typeof left) => {
         if (!row.expense.is_active) return 5

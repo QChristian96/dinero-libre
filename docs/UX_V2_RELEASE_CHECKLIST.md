@@ -49,6 +49,17 @@ Estado: **candidato a validación**, NO se considera publicado ni completamente 
 - [x] Actualizaciones de PWA cambiadas de `autoUpdate` a `prompt`: aviso discreto «Actualizar / Más tarde» para no perder formularios financieros.
 - [ ] Validación real de PWA en móvil/escritorio, instalación, actualización y aviso sin conexión.
 
+## Compras «Lo pagaré después» (migración 016)
+- [x] Modelo separado de tarjeta avanzada: `deferred_purchases` + `deferred_purchase_payments`, con RLS, pagos parciales atómicos e idempotencia.
+- [x] Migración 016 aplicada directamente al proyecto Supabase conectado `dinero-libre` con autorización previa. Versión remota `20261202080322`.
+- [x] SQL de seguridad 016 probado con transacciones `BEGIN/ROLLBACK` antes y después de aplicar: pagos parciales, total, sobrepago, pagos futuros, reintentos, inmovilidad de abonos, y acceso denegado a otros espacios. Sin datos ficticios persistentes.
+- [x] React: «Con mi dinero» / «Lo pagaré después» dentro del formulario actual; lista de compras pendientes en Plan → Obligaciones, con abonos desde una única ventana; operaciones ocultas bajo `VITE_DEFERRED_PURCHASES_ENABLED`.
+- [x] El gasto a crédito se reconoce en la fecha de compra, mientras que el abono afecta efectivo y deuda. Los abonos se excluyen de la vista estadística para no contabilizarlos dos veces.
+- [ ] **NO activar** `VITE_DEFERRED_PURCHASES_ENABLED=true` en despliegues públicos sin probar en cliente real alta, abono parcial y completo, cierre, cambio de mes/espacio, compra en Alimentación y disponible tras cada paso.
+- [ ] No hay edición/cancelación de compras a crédito en este primer incremento: evitar usar datos reales hasta decidir un flujo seguro de corrección que preserve trazabilidad.
+- [ ] El módulo avanzado de tarjeta permanece desactivado; no eliminar tablas ni código de tarjeta.
+- [ ] No ejecutar `db push` indiscriminadamente: el historial remoto registra 014–016, pero falta conciliar 001–013.
+
 ## Pendientes de producto que NO deben pasar inadvertidos
 1. **Versionado efectivo de nombre, monto base y día de vencimiento**: incorporado en la migración 015 y conectado al frontend bajo bandera, pendiente de validación manual de pantalla. Las ediciones históricas anteriores a 015 no pueden reconstruirse; `is_active` tampoco tiene historial retroactivo.
 2. **Finalización de obligación «Desde el próximo mes»**: preparada en la UI con `ends_on` y bandera 014; pendiente de pruebas y despliegue. `is_active` sigue sin reconstruir las desactivaciones antiguas.

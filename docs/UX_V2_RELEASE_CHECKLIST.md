@@ -20,8 +20,10 @@ Estado: **candidato a validación**, NO se considera publicado ni completamente 
 - [ ] Validar **Gasto/Ingreso**: efectivo/débito y tarjeta (si habilitada), categorización, edición, duplicados, y resultados de saldo.
 - [ ] Validar obligaciones en espacio de prueba: alta, pago fijo y variable, histórico, bloqueo de pago duplicado, archivado y eliminación sin historial.
 - [ ] Confirmar que el flujo de **Ahorro** modifica solo la reserva del mes y que nunca crea gasto real.
-- [ ] Ejecutar pruebas SQL de seguridad de migraciones 001–013 **en base de prueba** y 014 **solo después de aplicarla en desarrollo**; las pruebas SQL no se ejecutan con `npm run build`.
-- [ ] Probar 014 con obligación única diciembre 2026, enero 2027, cierre desde el próximo mes y vínculos efectivo / tarjeta. Cualquier error bloquea activar la bandera.
+- [ ] Ejecutar la regresión SQL completa de seguridad de migraciones 001–013 **en un entorno de pruebas**; no se ejecuta con `npm run build`.
+- [x] Se aplicó la migración 014 directamente al Supabase remoto **dinero-libre** con autorización explícita del propietario (versión remota `20261202060224`). Se ejecutó la prueba SQL transaccional 014 terminando en `ROLLBACK`, sin errores; recuentos de datos sin variación.
+- [ ] Probar desde la aplicación con `VITE_RECURRING_END_MONTH_ENABLED=true`, especialmente alta y pago de una obligación de un mes, sin confundirla con la migración de base.
+- [ ] Validar el flujo completo desde la UI para una obligación de diciembre 2026, ausencia en enero 2027, cierre desde el próximo mes y un pago con tarjeta. La prueba SQL 014 cubrió efectivo, fechas y rechazo fuera de vigencia; todavía falta la validación TC y de interfaz.
 - [ ] Validar PWA, carga sin conexión, recarga y rutas en entorno de prueba, sin comprometer la versión estable.
 - [ ] Revisar rendimiento en red móvil y refrescos redundantes de Supabase (captura DevTools mostró múltiples consultas y una respuesta 409 durante una operación anterior; investigar antes de release si se repite).
 - [ ] Revisar el historial entre meses: los pagos reales no deben reescribirse ni mostrarse como deuda nueva.
@@ -34,12 +36,12 @@ Estado: **candidato a validación**, NO se considera publicado ni completamente 
 5. **Pantalla de obligaciones**: mejoras visuales adicionales expresamente pospuestas por el propietario; funcionalidad e integridad tienen prioridad.
 
 ## Seguridad de migraciones
-- La migración `014_recurring_expense_end_month.sql` exige que 010, 011 y 012 estén aplicadas, ya que referencia tablas de pagos en efectivo, importes mensuales y tarjeta.
-- En la rama, el frontend tiene **desactivada** la función mientras `VITE_RECURRING_END_MONTH_ENABLED` no sea `true`.
+- La migración `014_recurring_expense_end_month.sql` exige 010, 011 y 012. **Confirmado: aplicada en el proyecto conectado `dinero-libre`**. Sus tablas dependientes existen; la migración se registró en el historial del servidor, pero el historial previo 001–013 sigue sin aparecer como migraciones administradas.
+- En la rama, el frontend tiene **desactivada** la función mientras `VITE_RECURRING_END_MONTH_ENABLED` no sea `true`. La base ya admite `ends_on`, pero debe probarse la interfaz antes de llevar la nueva bandera al despliegue público.
 - Después de validar 014 en base de prueba, confirmar historial migratorio, rollback/restore y entorno correcto antes de habilitar la bandera.
 - Nunca ejecutar pruebas de rollback contra producción, y no limpiar datos al validar sin aprobación explícita.
-- Las migraciones no fueron aplicadas en esta entrega; `main` y las credenciales permanecen intactas.
-- Inspección **de solo lectura** del proyecto Supabase `dinero-libre`: existen las cuatro tablas de obligaciones/pagos/importes, pero `recurring_expenses.ends_on` aún **no existe**. Tampoco existe `supabase_migrations.schema_migrations` ni se listan migraciones administradas por Supabase, aunque el esquema 001–013 está parcialmente presente. **No usar `db push` ni asumir el historial migratorio correcto** sin reconciliar el estado previo y contar con un respaldo.
+- La migración 014 se aplicó con autorización explícita en la base remota `dinero-libre`; `main` y las credenciales no se modificaron.
+- **Antes de 014**: no existía `ends_on` ni historial de migraciones administradas. **Después de 014**: existe `ends_on`; triggers de efectivo, TC e importes mensuales presentes; `supabase_migrations.schema_migrations` contiene la entrada de 014 solamente. **No usar `db push` sin reconciliar 001–013**. No se generó ni verificó un backup restaurable con las herramientas conectadas.
 - No existe rama de desarrollo Supabase conectada al proyecto. Una nueva rama puede tener costo; no crearla automáticamente sin autorización. Validar 014 en un ambiente de prueba aislado antes de aplicar a la base actual.
 
 ## Comandos locales (Git Bash)

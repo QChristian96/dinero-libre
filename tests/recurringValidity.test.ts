@@ -167,3 +167,25 @@ test('sin activar la migración conserva el cálculo anterior', () => {
   assert.equal(result.pendingRecurringCents, 30_000n)
   assert.equal(result.unknownRecurringCount, 0)
 })
+
+test('una obligación de un solo mes aplica exclusivamente a ese período', () => {
+  assert.equal(getRecurringApplicability('2026-12-01', '2026-11', '2026-12-01'), 'not_started')
+  assert.equal(getRecurringApplicability('2026-12-01', '2026-12', '2026-12-01'), 'applies')
+  assert.equal(getRecurringApplicability('2026-12-01', '2027-01', '2026-12-01'), 'ended')
+})
+
+test('los importes puntuales no generan reservas en meses posteriores', () => {
+  const summary = { incomeCents: 50_000n, expenseCents: 0n, balanceCents: 50_000n }
+  const expenses = [{ id: 'once', planned_amount: '120.00', is_active: true, starts_on: '2026-12-01', ends_on: '2026-12-01' }]
+  assert.equal(calculateFreeMoney(summary, expenses, [], '2026-11', null, true).pendingRecurringCents, 0n)
+  assert.equal(calculateFreeMoney(summary, expenses, [], '2026-12', null, true).pendingRecurringCents, 12_000n)
+  assert.equal(calculateFreeMoney(summary, expenses, [], '2027-01', null, true).pendingRecurringCents, 0n)
+})
+
+test('una obligación recurrente con fin conserva meses anteriores', () => {
+  const summary = { incomeCents: 50_000n, expenseCents: 0n, balanceCents: 50_000n }
+  const expenses = [{ id: 'internet', planned_amount: '90.00', is_active: true, starts_on: '2026-10-01', ends_on: '2026-12-01' }]
+  assert.equal(calculateFreeMoney(summary, expenses, [], '2026-11', null, true).pendingRecurringCents, 9_000n)
+  assert.equal(calculateFreeMoney(summary, expenses, [{ recurring_expense_id: 'internet', year: 2026, month: 11 }], '2026-11', null, true).pendingRecurringCents, 0n)
+  assert.equal(calculateFreeMoney(summary, expenses, [], '2027-01', null, true).pendingRecurringCents, 0n)
+})

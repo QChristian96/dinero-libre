@@ -115,7 +115,7 @@
   transform: translateX(-50%) scale(.94);
 }
 .ux-v2 .main-content {
-  padding-bottom: calc(128px + env(safe-area-inset-bottom));
+  padding-bottom: calc(178px + env(safe-area-inset-bottom));
 }
 @media (min-width: 800px) {
   .ux-v2 .ux-mobile-topbar,

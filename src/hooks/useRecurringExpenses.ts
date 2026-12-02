@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { findRecurringMonthlyAmount, type RecurringMonthlyAmount } from '../lib/recurringMonthlyAmounts'
+import { getRecurringApplicability } from '../lib/recurringValidity'
 
 export const RECURRING_VALIDITY_ENABLED = import.meta.env.VITE_RECURRING_VALIDITY_ENABLED === 'true'
 export const RECURRING_MONTHLY_AMOUNTS_ENABLED = import.meta.env.VITE_RECURRING_MONTHLY_AMOUNTS_ENABLED === 'true'
@@ -155,6 +156,7 @@ export function useRecurringExpenses(spaceId: string | null, monthValue: string)
     if (!supabase || !spaceId) return 'No pudimos guardar el importe de este mes.'
     const expense = state.spaceId === spaceId ? state.expenses.find((item) => item.id === recurringExpenseId) : null
     if (!expense || expense.amount_mode !== 'variable') return 'Solo las obligaciones variables admiten un importe específico por mes.'
+    if (RECURRING_END_MONTH_ENABLED && ['not_started', 'ended'].includes(getRecurringApplicability(expense.starts_on, monthValue, expense.ends_on))) return 'Esta obligación no corresponde al mes seleccionado.'
     const current = findRecurringMonthlyAmount(state.monthlyAmounts, recurringExpenseId, monthValue)
     let result: { data: Array<{ recurring_expense_id: string }> | null; error: { code?: string; message: string } | null }
     if (amount === null) {

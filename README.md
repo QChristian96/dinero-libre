@@ -178,6 +178,26 @@ antes de validarla manualmente en entorno local, configurar:
 VITE_DEFERRED_PURCHASES_ENABLED=true
 ```
 
+**Corregir o anular compras pendientes:** la migración
+`supabase/migrations/017_deferred_purchase_corrections.sql` está aplicada en
+el proyecto remoto `dinero-libre` (`20261202083157`). Esta migración permite
+corregir o anular únicamente una compra que **todavía no tiene abonos**;
+cada acción exige un motivo y crea un registro auditable con valores anteriores
+y nuevos. Una compra anulada no suma a los gastos ni a la deuda y se puede
+consultar desde «Anuladas». La interfaz está protegida por una bandera
+**independiente** que debe activarse solo para pruebas locales:
+
+```env
+VITE_DEFERRED_PURCHASES_ENABLED=true
+VITE_DEFERRED_CORRECTIONS_ENABLED=true
+```
+
+Las compras con pagos parciales o completos no pueden corregirse ni anularse
+directamente; su futura reversión exigirá una función de contrapartida auditada.
+El SQL de prueba `supabase/tests/017_deferred_purchase_corrections_security.sql`
+y la comprobación de permisos entre espacios se ejecutaron con `ROLLBACK`.
+No activar la corrección en producción hasta probar la experiencia real.
+
 No habilitar esa bandera en un despliegue público hasta superar los casos de
 compra, abono parcial, abono total, saldo disponible e historial mensual. Las
 compras pendientes no se pueden editar ni eliminar todavía; se debe definir un

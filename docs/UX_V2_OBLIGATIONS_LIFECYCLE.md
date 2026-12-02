@@ -1,6 +1,6 @@
 # Dinero Libre 2.0 — obligaciones fáciles, historial inmutable
 
-Estado (diciembre de 2026): **decisiones UX y diseño propuesto**. El borrado protegido, el filtro Archivadas y los avisos de nombre duplicado ya están en la rama de UX. La modalidad de **un solo mes** quedó implementada en código bajo bandera, pendiente de aplicar y verificar la migración 014. El versionado histórico de atributos y el cierre futuro con fecha efectiva siguen pendientes.
+Estado (diciembre de 2026): **decisiones UX y diseño propuesto**. El borrado protegido, el filtro Archivadas y los avisos de nombre duplicado ya están en la rama de UX. La modalidad de **un solo mes** quedó implementada en código bajo bandera, pendiente de aplicar y verificar la migración 014. El versionado histórico de nombre/importe previsto/día de vencimiento ya está implementado tras la migración 015 y la fecha de finalización tras la 014; ambos flujos deben validarse desde la interfaz antes de considerarlos finalizados.
 
 ## Casos cotidianos
 1. **Internet S/ 90 todos los meses:** crear una vez con nombre, monto y día. Después pagar desde Inicio.
@@ -41,8 +41,10 @@ Estado (diciembre de 2026): **decisiones UX y diseño propuesto**. El borrado pr
 - [x] Aviso no bloqueante en alta rápida y formulario completo por nombre equivalente.
 - [x] UI de obligación **Solo este mes** con bandera `VITE_RECURRING_END_MONTH_ENABLED=true` (requiere migración 014 aplicada y probada).
 - [x] Límite de vigencia `ends_on` para nuevas obligaciones de un mes y protección de pagos posteriores; migración preparada, no aplicada.
-- [ ] Versionado de nombre/día/importe base y cambio **desde el próximo mes**.
-- [ ] Validaciones de regresión Supabase, móvil, compilación y lint ejecutadas por el desarrollador.
+- [x] Versionado por período de nombre/día/importe base con 015; disponible en el código con bandera y pendiente de pruebas de interfaz.
+- [ ] Verificar en la UI los cambios **Solo este mes / Desde este mes** junto con pagos fijos en efectivo y TC.
+- [x] Prueba SQL transaccional 014/015 con rollback en el remoto; la segunda incluye pagos fijos en efectivo y TC y la prohibición de cambios en meses pagados.
+- [ ] Validación manual de la UI móvil y escritorio; GitHub Actions ejecuta build, lint y tests financieros.
 
 ## Validación manual de la entrega
 1. Crear dos obligaciones con igual nombre y comprobar aviso antes de guardar (sin prohibición artificial).

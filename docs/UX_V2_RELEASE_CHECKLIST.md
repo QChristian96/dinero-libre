@@ -5,6 +5,7 @@ Estado: **candidato a validación**, NO se considera publicado ni completamente 
 
 ## Qué ya está implementado
 - [x] Inicio simplificado (disponible estimado, pendientes, gastos por categoría y movimientos).
+- [x] «Gastos del mes» simplificado a «¿En qué gastaste?»: total e importes en soles como información principal; una sola categoría se explica sin un 100% ambiguo. No se alteraron consultas ni cálculos financieros.
 - [x] Navegación móvil Inicio / Movimientos / Plan, con FAB inferior derecho.
 - [x] FAB abre solo **Gasto** e **Ingreso** (operaciones frecuentes).
 - [x] Plan > Obligaciones: **Pagar** abre hoja de pago rápido. **Nueva** usa alta compacta. Pago por lotes queda como opción secundaria.

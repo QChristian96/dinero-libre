@@ -260,3 +260,26 @@
 @media (prefers-reduced-motion: reduce) {
   .ux-v2 .ux-quick-sheet, .ux-v2 .ux-quick-backdrop { animation: none; }
 }
+
+/* Inicio: pagos pendientes accionables con datos reales del espacio. */
+.ux-v2 .ux-upcoming { margin-top: 23px; }
+.ux-v2 .ux-upcoming .home-section-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.ux-v2 .ux-upcoming .home-section-heading h2 { font-size: 16px; font-weight: 800; }
+.ux-v2 .ux-upcoming-list { display: grid; gap: 9px; }
+.ux-v2 .ux-upcoming-item {
+  display: flex; align-items: center; width: 100%;
+  min-height: 66px; gap: 12px; padding: 11px 13px;
+  border: 1px solid var(--ux-border); border-radius: 16px;
+  background: #fff; box-shadow: var(--ux-shadow);
+  color: var(--ux-text); text-align: left;
+  transition: transform .16s, background .16s;
+}
+.ux-v2 .ux-upcoming-item:active { transform: scale(.985); }
+.ux-v2 .ux-upcoming-item:hover { background: #fcfdff; }
+.ux-v2 .ux-upcoming-symbol { display: grid; place-items: center; flex: 0 0 39px; width: 39px; height: 39px; border-radius: 13px; background: #eeeeff; font-size: 19px; }
+.ux-v2 .ux-upcoming-text { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.ux-v2 .ux-upcoming-text strong { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ux-v2 .ux-upcoming-text small { color: var(--ux-muted); font-size: 10px; }
+.ux-v2 .ux-upcoming-money { white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ux-v2 .ux-upcoming-arrow { color: #9aa5b8; font-size: 21px; }
+.ux-v2 .ux-upcoming-state { margin: 0; padding: 15px; border: 1px solid var(--ux-border); border-radius: 14px; background: #fff; color: var(--ux-muted); font-size: 12px; }

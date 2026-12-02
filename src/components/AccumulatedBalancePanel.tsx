@@ -219,18 +219,24 @@ function AccumulatedBalancePanel({ accumulated, freeMoney, summary, month, curre
 
   return <>
     <section className="accumulated-card home-financial-card" aria-labelledby="accumulated-title">
-      <div className="accumulated-heading"><div><p className="eyebrow">RESUMEN FINANCIERO</p><h2 id="accumulated-title">Disponible estimado</h2></div><button className="text-button reconcile-action" onClick={openReconciliation}>Conciliar saldo</button></div>
+      <div className="accumulated-heading"><div><p className="eyebrow">TU DINERO</p><h2 id="accumulated-title">Disponible estimado</h2></div></div>
       <strong>{estimatedCents === null ? '—' : formatPen(estimatedCents)}</strong>
       {estimatedCents === null && <p>{freeMoney.status === 'loading' ? 'Calculando el disponible…' : 'No pudimos completar la estimación del período.'}</p>}
       {freeMoney.status === 'error' && <button className="text-button financial-retry" onClick={onRetry}>Reintentar cálculo</button>}
 
-      <div className="financial-key-values">
+      <details className="ux-financial-disclosure">
+        <summary>Ver cómo se calcula</summary>
+        <div className="financial-key-values">
         <span><small>Saldo acumulado</small><b>{formatPen(balance.accumulatedBalanceCents)}</b></span>
         <span><small>Obligaciones pendientes del mes</small><b>{freeMoney.result ? formatPen(freeMoney.result.pendingRecurringCents) : '—'}</b></span>
         <span><small>Ahorro reservado</small><b>{freeMoney.result ? formatPen(freeMoney.result.savingsReservedCents) : '—'}</b></span>
         {creditCardEnabled && <span><small>Deuda de tarjeta de crédito</small><b>{formatPen(cardDebtCents)}</b></span>}
       </div>
-      {creditCardEnabled && <button className="text-button credit-card-shortcut" type="button" onClick={onOpenCreditCard}>Ver tarjeta de crédito</button>}
+        <div className="ux-financial-tools">
+          {creditCardEnabled && <button className="text-button credit-card-shortcut" type="button" onClick={onOpenCreditCard}>Ver tarjeta de crédito</button>}
+          <button className="text-button reconcile-action" type="button" onClick={openReconciliation}>Conciliar saldo</button>
+        </div>
+      </details>
       <button className="availability-help" type="button" onClick={() => setShowDetails(true)}><i aria-hidden="true">i</i><span>Estimación, no saldo bancario.</span><b>Ver detalle</b></button>
     </section>
 

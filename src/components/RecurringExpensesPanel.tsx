@@ -59,6 +59,8 @@ type RecurringExpensesPanelProps = {
   onRecordCardPayments: (payments: CreditCardConsumptionInput[]) => Promise<string | null>
   onCheckCardPaidExpenses: (expenseIds: string[], monthValue: string) => Promise<{ paidIds: string[]; error: string | null }>
   onPaymentsRecorded: () => Promise<boolean>
+  onQuickCreate: () => void
+  onQuickPay: (expenseId: string) => void
 }
 
 const CATEGORY_HINTS: Array<[string, string[]]> = [
@@ -129,8 +131,11 @@ function RecurringExpensesPanel({
   onRecordCardPayments,
   onCheckCardPaidExpenses,
   onPaymentsRecorded,
+  onQuickCreate,
+  onQuickPay,
 }: RecurringExpensesPanelProps) {
   const [showCreate, setShowCreate] = useState(false)
+  const [showBatch, setShowBatch] = useState(false)
   const [editing, setEditing] = useState<RecurringExpense | null>(null)
   const [linkingId, setLinkingId] = useState<string | null>(null)
   const [monthlyAmountEditingId, setMonthlyAmountEditingId] = useState<string | null>(null)
@@ -417,9 +422,9 @@ function RecurringExpensesPanel({
           <p className="eyebrow">GASTOS FIJOS MENSUALES</p>
           <h2>Obligaciones</h2>
         </div>
-        <button className="text-button" onClick={() => { setMonthlyAmountEditingId(null); setEditing(null); setShowCreate(true) }} disabled={isBusy}>Nueva obligación</button>
+        <button className="text-button ux-add-obligation" onClick={onQuickCreate} disabled={isBusy}>+ Nueva</button>
       </div>
-      <p className="planning-intro">Los montos previstos no se suman a tus gastos reales hasta que registres o vincules un pago.</p>
+      <p className="planning-intro">Toca <strong>Pagar</strong> en una obligación pendiente. Solo se descontará al confirmar el pago.</p>
 
       {showCreate && (
         <RecurringForm
@@ -475,10 +480,12 @@ function RecurringExpensesPanel({
         {expenses.some((expense) => !expense.is_active) && <button type="button" className={filter === 'archived' ? 'active' : ''} aria-pressed={filter === 'archived'} onClick={() => setFilter('archived')}>Archivadas</button>}
       </div>}
 
-      {(hasSelectableVisibleExpenses || hasUnknownStarts) && <div className="recurring-guidance">
+      {showBatch && (hasSelectableVisibleExpenses || hasUnknownStarts) && <div className="recurring-guidance">
         {hasSelectableVisibleExpenses && <p id="recurring-selection-help"><span aria-hidden="true">✓</span> Selecciona obligaciones para revisar sus pagos. Solo se registran al confirmar.</p>}
         {hasUnknownStarts && <p><span aria-hidden="true">i</span> Las obligaciones antiguas sin mes de inicio mantienen el tratamiento financiero anterior; no necesitas asignarles una fecha desconocida.</p>}
       </div>}
+
+      {hasSelectableVisibleExpenses && <div className="ux-batch-toggle"><button type="button" className="text-button" disabled={isBusy} onClick={() => { setShowBatch((value) => !value); setSelectedExpenseIds([]); setDrafts({}); setIsReviewing(false) }}>{showBatch ? 'Cancelar selección múltiple' : 'Pagar varias a la vez'}</button></div>}
 
       {expenses.length === 0 && !showCreate ? (
         <p className="transaction-state">No hay obligaciones registradas para este espacio.</p>
@@ -493,7 +500,7 @@ function RecurringExpensesPanel({
             return (
               <article className={`recurring-card${isSelected ? ' selected' : ''}${!expense.is_active ? ' inactive' : ''}`} key={expense.id}>
                 <div className="recurring-main">
-                  {canPay && (
+                  {showBatch && canPay && (
                     <label className="recurring-check">
                       <input
                         type="checkbox"
@@ -521,6 +528,7 @@ function RecurringExpensesPanel({
                   <small className={payment || cardPayment ? 'real' : hasMonthlyAmount ? 'specific' : 'reference'}>{cardPayment ? 'Pago con TC' : payment ? 'Pago real' : expense.amount_mode === 'variable' ? hasMonthlyAmount ? 'Este mes' : 'Referencial' : 'Fijo'}</small>
                 </div>
                 <span className={`recurring-status ${statusClass}`}>{statusLabel}</span>
+                {canPay && !showBatch && <button className="ux-pay-one" type="button" disabled={isBusy} onClick={() => onQuickPay(expense.id)}>Pagar</button>}
                 <details className="recurring-menu" onClick={(event) => event.stopPropagation()}>
                   <summary aria-label={`Más acciones para ${expense.name}`}><span aria-hidden="true">•••</span></summary>
                   <div className="recurring-menu-popover">

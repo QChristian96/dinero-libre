@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import AuthScreen from './components/AuthScreen'
+import PwaUpdateNotice from './components/PwaUpdateNotice'
 import SpacesPanel from './components/SpacesPanel'
 import TransactionsList from './components/TransactionsList'
 import BudgetPanel from './components/BudgetPanel'
@@ -130,10 +131,10 @@ function App() {
     }
   }, [])
 
-  if (authLoading && isSupabaseConfigured) return <main className="auth-page"><p className="auth-loading">Cargando Dinero Libre…</p></main>
   if (!isOnline) return <main className="auth-page"><section className="offline-card"><span aria-hidden="true">⌁</span><h1>Sin conexión</h1><p>Conéctate a internet para consultar datos financieros actualizados.</p></section></main>
+  if (authLoading && isSupabaseConfigured) return <main className="auth-page"><p className="auth-loading">Cargando Dinero Libre…</p></main>
   if (!session) return <AuthScreen />
-  return <Dashboard key={session.user.id} userId={session.user.id} userEmail={session.user.email ?? ''} userDisplayName={getDisplayName(session.user.user_metadata)} onUserUpdated={(user) => setSession((current) => current ? { ...current, user } : current)} />
+  return <><Dashboard key={session.user.id} userId={session.user.id} userEmail={session.user.email ?? ''} userDisplayName={getDisplayName(session.user.user_metadata)} onUserUpdated={(user) => setSession((current) => current ? { ...current, user } : current)} /><PwaUpdateNotice /></>
 }
 
 function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { userId: string; userEmail: string; userDisplayName: string | null; onUserUpdated: (user: Session['user']) => void }) {

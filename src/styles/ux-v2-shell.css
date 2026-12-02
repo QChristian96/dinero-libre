@@ -392,6 +392,9 @@
   margin-bottom: 7px;
 }
 .ux-v2 .ux-category-row strong { font-size: 12px; font-weight: 750; }
+.ux-v2 .ux-category-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.ux-v2 .ux-category-line b { color: var(--ux-text); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ux-v2 .ux-category-context { display: block; color: var(--ux-muted); font-size: 11px; line-height: 1.5; }
 .ux-v2 .ux-category-row span { color: var(--ux-muted); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ux-v2 .ux-category-track { width: 100%; height: 7px; border-radius: 20px; background: #edf0f8; overflow: hidden; }
 .ux-v2 .ux-category-track > span { display: block; height: 100%; border-radius: 20px; transition: width .2s ease; }

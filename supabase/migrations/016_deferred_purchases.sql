@@ -50,6 +50,9 @@ returns trigger language plpgsql set search_path=''
 as $$
 begin
  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ if new.occurred_on > (now() at time zone 'America/Lima')::date then
+  raise exception 'Purchase date cannot be in the future' using errcode='23514';
+ end if;
  new.created_by:=auth.uid();
  new.created_at:=now();
  if not exists(select 1 from public.categories c where c.id=new.category_id and c.transaction_type='expense') then
@@ -105,6 +108,9 @@ begin
  where p.id=p_purchase_id for update;
  if not found or not exists(select 1 from public.space_members m where m.space_id=purchase.space_id and m.user_id=actor) then
   raise exception 'Not authorized for this purchase' using errcode='42501';
+ end if;
+ if p_occurred_on>(now() at time zone 'America/Lima')::date then
+  raise exception 'Payment date cannot be in the future' using errcode='23514';
  end if;
  if p_occurred_on<purchase.occurred_on then
   raise exception 'Payment date cannot precede purchase date' using errcode='23514';

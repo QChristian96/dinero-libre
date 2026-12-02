@@ -445,7 +445,7 @@ function QuickObligationForm({ spaceName, validityEnabled, existingExpenses, onC
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const submission = useRef(false)
-  const normalizeName = (value: string) => value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().replace(/\\s+/g, ' ').toLowerCase()
+  const normalizeName = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toLowerCase()
   const possibleDuplicate = name.trim()
     ? existingExpenses.find((expense) => normalizeName(expense.name) === normalizeName(name))
     : null

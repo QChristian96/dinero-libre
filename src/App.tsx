@@ -28,6 +28,8 @@ import { getDatePreset, getLocalDateValue, getLocalYesterdayValue, getRecentCate
 import { CATEGORY_BUDGETS_ENABLED } from './lib/features'
 import { MEAL_TYPE_OPTIONS, type MealType } from './lib/mealTypes'
 import './App.css'
+import './styles/ux-v2-tokens.css'
+import './styles/ux-v2-shell.css'
 
 type Section = 'inicio' | 'movimientos' | 'planificacion' | 'configuracion'
 type PlanningTab = 'presupuestos' | 'obligaciones' | 'ahorro' | 'tarjeta'
@@ -49,6 +51,12 @@ function formatCompactMonth(monthValue: string) {
   const labels = ['Ene.', 'Feb.', 'Mar.', 'Abr.', 'May.', 'Jun.', 'Jul.', 'Ago.', 'Sep.', 'Oct.', 'Nov.', 'Dic.']
   return `${labels[month - 1] ?? ''} ${year}`
 }
+
+const mobileNavItems: { id: Section; label: string; icon: IconName }[] = [
+  { id: 'inicio', label: 'Inicio', icon: 'home' },
+  { id: 'movimientos', label: 'Movimientos', icon: 'movement' },
+  { id: 'planificacion', label: 'Plan', icon: 'calendar' },
+]
 
 const navItems: { id: Section; label: string; icon: IconName }[] = [
   { id: 'inicio', label: 'Inicio', icon: 'home' },
@@ -244,7 +252,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
   }
 
   return (
-    <div className="app-shell">
+    <div className="app-shell ux-v2">
       <aside className="sidebar">
         <div className="brand"><span className="brand-mark">D</span><span>dinero<span>libre</span></span></div>
         <nav className="side-nav" aria-label="Principal">{navItems.map((item) => <NavButton key={item.id} item={item} active={section === item.id} onClick={() => navigate(item.id)} />)}</nav>
@@ -252,6 +260,8 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
       </aside>
 
       <main className="main-content">
+        {section !== 'inicio' && section !== 'configuracion' && <div className="ux-mobile-topbar"><span>Dinero Libre</span><button type="button" className="ux-avatar" onClick={() => navigate('configuracion')} aria-label="Abrir perfil y espacios">{getInitials(userDisplayName)}</button></div>}
+        {section === 'configuracion' && <button type="button" className="ux-back" onClick={() => navigate('inicio')}>‹ Volver al inicio</button>}
         {section === 'inicio' ? <Home
           userFirstName={userDisplayName?.split(/\s+/)[0] ?? null}
           spaces={spaces}
@@ -267,6 +277,8 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
           onUpdate={updateTransaction}
           onDelete={deleteTransaction}
           onOpenForm={openForm}
+          onOpenSettings={() => navigate('configuracion')}
+          userInitials={getInitials(userDisplayName)}
           onOpenPlanning={() => navigate('planificacion')}
           onOpenMovements={() => navigate('movimientos')}
           onRetryFinancialData={() => { transactions.refresh(); recurringExpenses.refresh(); monthlySavings.refresh(); accumulatedBalance.refresh(); if (creditCard.enabled) creditCard.refresh() }}
@@ -316,8 +328,8 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
         /> : section === 'configuracion' ? <SpacesPanel userId={userId} userEmail={userEmail} displayName={userDisplayName} spaces={spaces.spaces} selectedSpace={spaces.selectedSpace} isLoading={spaces.isLoading} error={spaces.error} onRetry={spaces.retry} onSelectSpace={spaces.selectSpace} onUserUpdated={onUserUpdated} onSignOut={signOut} /> : <EmptySection section={section} onOpenForm={openForm} onSignOut={signOut} />}
       </main>
 
-      {section === 'inicio' && !formOpen && <button className="floating-add" onClick={openForm} aria-label="Registrar movimiento"><Icon name="plus" size={25} /></button>}
-      <nav className="bottom-nav" aria-label="Navegación móvil">{navItems.map((item) => <NavButton key={item.id} item={item} active={section === item.id} onClick={() => navigate(item.id)} />)}</nav>
+      {!formOpen && section !== 'configuracion' && <button className="floating-add" onClick={openForm} aria-label="Registrar movimiento"><Icon name="plus" size={25} /></button>}
+      <nav className="bottom-nav" aria-label="Navegación móvil">{mobileNavItems.map((item) => <NavButton key={item.id} item={item} active={section === item.id} onClick={() => navigate(item.id)} />)}</nav>
       {formOpen && spaces.selectedSpace && <MovementForm
         spaceName={spaces.selectedSpace.name}
         categories={transactions.categories}
@@ -339,10 +351,10 @@ function NavButton({ item, active, onClick }: { item: { id: Section; label: stri
   return <button className={`nav-button ${active ? 'active' : ''}`} onClick={onClick}><Icon name={item.icon} /><span>{item.label}</span></button>
 }
 
-function Home({ userFirstName, spaces, transactions, budget, summary, freeMoney, accumulated, userId, month, onMonthChange, notice, onUpdate, onDelete, onOpenForm, onOpenPlanning, onOpenMovements, onRetryFinancialData, movements, movementsLoading, movementsError, onRetryMovements, creditCardError, onRetryCreditCard, creditCardEnabled, creditCardDebtCents, onOpenCreditCard }: { userFirstName: string | null; spaces: ReturnType<typeof useSpaces>; transactions: ReturnType<typeof useTransactions>; budget: ReturnType<typeof useBudget>; summary: ReturnType<typeof summarizeMonth>; freeMoney: ReturnType<typeof useFreeMoney>; accumulated: ReturnType<typeof useAccumulatedBalance>; userId: string; month: string; onMonthChange: (month: string) => void; notice: string | null; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction']; onOpenForm: () => void; onOpenPlanning: () => void; onOpenMovements: () => void; onRetryFinancialData: () => void; movements: MovementItem[]; movementsLoading: boolean; movementsError: string | null; onRetryMovements: () => void; creditCardError: string | null; onRetryCreditCard: () => void; creditCardEnabled: boolean; creditCardDebtCents: bigint; onOpenCreditCard: () => void }) {
+function Home({ userFirstName, spaces, transactions, budget, summary, freeMoney, accumulated, userId, month, onMonthChange, notice, onUpdate, onDelete, onOpenForm, onOpenSettings, userInitials, onOpenPlanning, onOpenMovements, onRetryFinancialData, movements, movementsLoading, movementsError, onRetryMovements, creditCardError, onRetryCreditCard, creditCardEnabled, creditCardDebtCents, onOpenCreditCard }: { userFirstName: string | null; spaces: ReturnType<typeof useSpaces>; transactions: ReturnType<typeof useTransactions>; budget: ReturnType<typeof useBudget>; summary: ReturnType<typeof summarizeMonth>; freeMoney: ReturnType<typeof useFreeMoney>; accumulated: ReturnType<typeof useAccumulatedBalance>; userId: string; month: string; onMonthChange: (month: string) => void; notice: string | null; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction']; onOpenForm: () => void; onOpenSettings: () => void; userInitials: string; onOpenPlanning: () => void; onOpenMovements: () => void; onRetryFinancialData: () => void; movements: MovementItem[]; movementsLoading: boolean; movementsError: string | null; onRetryMovements: () => void; creditCardError: string | null; onRetryCreditCard: () => void; creditCardEnabled: boolean; creditCardDebtCents: bigint; onOpenCreditCard: () => void }) {
   const budgetProgress = budget.budget ? calculateBudgetProgress(budget.budget.amount, summary.expenseCents) : null
   return <>
-    <header className="page-header"><div><p className="eyebrow">RESUMEN FINANCIERO</p><h1>{userFirstName ? `Hola, ${userFirstName}` : '¡Hola'} <span>👋</span></h1></div><div className="header-selectors"><MonthSelector month={month} onChange={onMonthChange} /><SpaceSelector spaces={spaces} /></div></header>
+    <header className="page-header"><div><p className="eyebrow">RESUMEN FINANCIERO</p><h1>{userFirstName ? `Hola, ${userFirstName}` : '¡Hola'} <span>👋</span></h1></div><div className="header-selectors"><MonthSelector month={month} onChange={onMonthChange} /><SpaceSelector spaces={spaces} /><button type="button" className="ux-avatar ux-home-avatar" onClick={onOpenSettings} aria-label="Abrir perfil y espacios">{userInitials}</button></div></header>
     <AccumulatedBalancePanel accumulated={accumulated} freeMoney={freeMoney} summary={summary} month={month} currentUserId={userId} onOpenMovement={onOpenForm} onRetry={onRetryFinancialData} creditCardEnabled={creditCardEnabled} creditCardDebtCents={creditCardDebtCents} onOpenCreditCard={onOpenCreditCard} />
     <section className="home-planning"><div className="home-section-heading"><div><p className="eyebrow">PLAN DEL MES</p><h2>Planificación</h2></div><button className="text-button" onClick={onOpenPlanning}>Ver planificación</button></div><div className="home-planning-grid"><div><span>Presupuesto</span><b className={budgetProgress?.remainingCents !== undefined && budgetProgress.remainingCents < 0n ? 'negative' : ''}>{budget.isLoading || movementsLoading ? 'Cargando…' : budget.error || creditCardError ? 'No disponible' : !budgetProgress ? 'Sin configurar' : budgetProgress.remainingCents < 0n ? `${formatPen(budgetProgress.exceededCents)} excedido` : `${formatPen(budgetProgress.remainingCents)} disponible`}</b></div><div><span>Obligaciones pendientes</span><b>{freeMoney.result ? formatPen(freeMoney.result.pendingRecurringCents) : '—'}</b></div><div><span>Ahorro reservado</span><b>{freeMoney.result ? formatPen(freeMoney.result.savingsReservedCents) : '—'}</b></div></div></section>
     <section className="section-block home-movements"><div className="home-section-heading"><div><p className="eyebrow">ACTIVIDAD DEL MES</p><h2>Movimientos recientes</h2></div><button className="text-button" onClick={onOpenMovements}>Ver todos</button></div>{creditCardError && <p className="transaction-state error" role="alert">{creditCardError} <button onClick={onRetryCreditCard}>Reintentar</button></p>}<TransactionContent movements={movements} categories={transactions.categories} isLoading={movementsLoading} error={movementsError} onRetry={onRetryMovements} userId={userId} month={month} limit={3} editable={false} onUpdate={onUpdate} onDelete={onDelete} />{notice && <p className="transaction-state success" role="status">{notice}</p>}</section>

@@ -283,3 +283,46 @@
 .ux-v2 .ux-upcoming-money { white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; }
 .ux-v2 .ux-upcoming-arrow { color: #9aa5b8; font-size: 21px; }
 .ux-v2 .ux-upcoming-state { margin: 0; padding: 15px; border: 1px solid var(--ux-border); border-radius: 14px; background: #fff; color: var(--ux-muted); font-size: 12px; }
+
+/* UX revisión 02: el + se integra en la barra y nunca tapa las tarjetas.
+   Orden: Inicio | Movimientos | + | Plan.
+   El + conserva su importancia visual sin ocupar superficie del contenido. */
+.ux-v2 .bottom-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  justify-items: stretch;
+  gap: 2px;
+}
+.ux-v2 .bottom-nav .nav-button {
+  width: 100%;
+  flex: initial;
+  min-width: 0;
+}
+.ux-v2 .bottom-nav .nav-button:nth-child(1) { grid-column: 1; }
+.ux-v2 .bottom-nav .nav-button:nth-child(2) { grid-column: 2; }
+.ux-v2 .bottom-nav .nav-button:nth-child(3) { grid-column: 4; }
+.ux-v2 .bottom-nav .floating-add {
+  position: static;
+  grid-column: 3;
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  justify-self: center;
+  margin: 0;
+  inset: auto;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  transform: none;
+  width: 49px;
+  height: 49px;
+  min-width: 49px;
+  padding: 0;
+  z-index: auto;
+}
+.ux-v2 .bottom-nav .floating-add:active { transform: scale(.94); }
+@media (min-width: 800px) {
+  .ux-v2 .bottom-nav { display: none; }
+}

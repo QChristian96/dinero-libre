@@ -23,7 +23,8 @@ Estado: **candidato a validación**, NO se considera publicado ni completamente 
 - [x] Revisados 29 objetos principales relacionados con migraciones 001–013: todos existen en remoto; **la equivalencia completa del esquema sigue sin demostrarse**.
 - [ ] Reconciliar historia 001–013 **solo después** de comparar el esquema completo y verificar un respaldo restaurable. No usar `db push` ni reparar el historial a ciegas.
 - [ ] Revisar advertencias de Supabase Security Advisors (función de evento `rls_auto_enable`, SECURITY DEFINER, configuración Auth) antes de publicación.
-- [ ] Ejecutar la prueba manual de presupuestos y movimientos al cambiar entre espacio personal/compartido y entre meses. Las pruebas automatizadas no sustituyen este paso.
+- [x] **Prueba manual confirmada por el propietario:** presupuestos globales y por categoría al cambiar entre diciembre y enero, espacio personal y compartido, y protección frente a guardados desde formularios del período anterior (02/12/2026).
+- [ ] Regresión manual completa de movimientos entre espacios: alta, edición, eliminación y saldo con dos miembros; no queda cubierta por la prueba de presupuestos.
 - [ ] Definir correcciones de compras que ya tienen abonos, preservando movimientos de efectivo.
 - [x] Informe consolidado: `docs/UX_V2_PRE_RELEASE_AUDIT.md`.
 

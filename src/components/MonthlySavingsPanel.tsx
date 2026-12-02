@@ -45,7 +45,26 @@ function MonthlySavingsPanel({ amount, isLoading, error, onRetry, onSave, onDele
   if (isLoading) return <section className="savings-panel"><p className="transaction-state">Cargando reserva mensual…</p></section>
   if (error) return <section className="savings-panel"><p className="transaction-state error">{error} <button onClick={onRetry}>Reintentar</button></p></section>
 
-  return <section className="savings-panel" aria-labelledby="savings-title"><div className="section-heading"><div><p className="eyebrow">AHORRO MENSUAL</p><h2 id="savings-title">Reserva de ahorro</h2></div></div>{amount ? <div className="savings-card"><strong>{formatPen(toCents(amount))}</strong><p>Reduce tu Dinero Libre disponible, pero no se registra como gasto real.</p><div><button className="text-button" onClick={() => { setValue(String(amount)); setEditing(true) }} disabled={isSaving}>Modificar</button><button className="text-button danger" onClick={remove} disabled={isSaving}>Eliminar</button></div></div> : <div className="savings-card empty"><strong>Sin reserva configurada</strong><p>Define cuánto reservar este mes. Afectará Dinero Libre sin crear un gasto real.</p><button className="text-button" onClick={() => { setValue(''); setEditing(true) }}>Configurar reserva</button></div>}{editing && <form className="savings-form" onSubmit={submit}><label>Monto a reservar<input value={value} onChange={(event) => setValue(event.target.value)} inputMode="decimal" placeholder="0.00" autoFocus disabled={isSaving} aria-describedby="savings-help" required /></label><small id="savings-help">Debe ser mayor que cero y se guarda con dos decimales.</small><footer><button type="button" onClick={() => setEditing(false)} disabled={isSaving}>Cancelar</button><button type="submit" disabled={isSaving}>{isSaving ? 'Guardando…' : 'Guardar reserva'}</button></footer></form>}{message && <p className="budget-message" role={message.includes('No pudimos') || message.includes('mayor') || message.includes('ya fue') ? 'alert' : 'status'}>{message}</p>}</section>
+  return <section className="savings-panel ux-savings-simple" aria-labelledby="savings-title">
+    <div className="section-heading"><div><p className="eyebrow">AHORRO DEL MES</p><h2 id="savings-title">Mi reserva</h2></div></div>
+    {editing ? <form className="ux-savings-edit" onSubmit={submit}>
+      <label>¿Cuánto quieres reservar este mes?
+        <span className="ux-savings-money"><span>S/</span><input value={value} onChange={(event) => setValue(event.target.value)} inputMode="decimal" autoFocus placeholder="0.00" required disabled={isSaving}/></span>
+      </label>
+      <p>Este dinero se separa de tu disponible estimado, pero no se registra como gasto.</p>
+      <div className="ux-savings-actions">
+        <button type="button" className="text-button" onClick={() => setEditing(false)} disabled={isSaving}>Cancelar</button>
+        <button type="submit" className="ux-savings-primary" disabled={isSaving}>{isSaving ? 'Guardando…' : 'Guardar reserva'}</button>
+      </div>
+    </form> : <div className="ux-savings-card">
+      <span>{amount === null ? 'Sin reserva configurada' : 'Reservado para este mes'}</span>
+      <strong>{formatPen(toCents(amount ?? 0))}</strong>
+      <p>Reservar no es gastar. Puedes modificar este importe cuando lo necesites.</p>
+      <button className="ux-savings-primary" type="button" onClick={() => { setValue(amount === null ? '' : String(amount)); setEditing(true) }}>{amount === null ? '+ Configurar reserva' : 'Modificar reserva'}</button>
+      {amount !== null && <button type="button" className="text-button ux-savings-remove" disabled={isSaving} onClick={() => void remove()}>Quitar reserva de este mes</button>}
+    </div>}
+    {message && <p className="budget-message" role={message.includes('No pudimos') || message.includes('mayor') || message.includes('ya fue') ? 'alert' : 'status'}>{message}</p>}
+  </section>
 }
 
 export default MonthlySavingsPanel

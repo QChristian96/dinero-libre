@@ -18,17 +18,26 @@ Estado: **candidato a validación**, NO se considera publicado ni completamente 
 ## Bloqueos para cerrar o fusionar a main
 - [x] GitHub Actions validó lint, build y tests financieros también en la evolución con 015 (run 46826266430, commit e1861cc). **Comprobar nuevamente los últimos commits documentales y del hook antes de fusionar**.
 - [ ] Probar mobile (400 × 832 y 360 × 740) y desktop. Revisar FAB, formularios, cierre de modal, navegación al cambiar de mes y espacio.
-- [ ] Validar **Gasto/Ingreso**: efectivo/débito y tarjeta (si habilitada), categorización, edición, duplicados, y resultados de saldo.
+- [x] Pruebas unitarias de movimientos separan ingresos/gastos por mes y conservan correcciones de gastos de tarjeta con signo.
+- [ ] Validar **Gasto/Ingreso** manualmente: efectivo/débito y tarjeta (si habilitada), categorización, edición, duplicados y resultados de saldo.
 - [ ] Validar obligaciones en espacio de prueba: alta, pago fijo y variable, histórico, bloqueo de pago duplicado, archivado y eliminación sin historial.
-- [ ] Confirmar que el flujo de **Ahorro** modifica solo la reserva del mes y que nunca crea gasto real.
+- [x] Pruebas unitarias de **Ahorro**: reservar reduce disponible sin crear gasto, no se arrastra a otro mes y un pago de obligación no se cuenta dos veces (GitHub Actions, sujeto a último run verde).
+- [ ] Confirmar manualmente en la aplicación que crear/modificar/eliminar reserva solo altera el mes seleccionado y nunca genera movimiento real.
 - [ ] Ejecutar la regresión SQL completa de seguridad de migraciones 001–013 **en un entorno de pruebas**; no se ejecuta con `npm run build`.
 - [x] Se aplicó la migración 014 directamente al Supabase remoto **dinero-libre** con autorización explícita del propietario (versión remota `20261202060224`). Se ejecutó la prueba SQL transaccional 014 terminando en `ROLLBACK`, sin errores; recuentos de datos sin variación.
 - [ ] Probar desde la aplicación con `VITE_RECURRING_END_MONTH_ENABLED=true`, especialmente alta y pago de una obligación de un mes, sin confundirla con la migración de base.
 - [ ] Validar el flujo completo desde la UI para una obligación de diciembre 2026, ausencia en enero 2027, cierre desde el próximo mes y un pago con tarjeta. La prueba SQL 014 cubrió efectivo, fechas y rechazo fuera de vigencia; todavía falta la validación TC y de interfaz.
-- [ ] Probar en interfaz la edición temporal tras habilitar `VITE_RECURRING_CONFIGURATION_VERSIONS_ENABLED=true`: editar noviembre/diciembre/enero, registrar pago fijo, volver al pasado, confirmar nombre/importe/día y protección de duplicados.
+- [x] El propietario confirmó la prueba funcional exitosa del versionado temporal de obligaciones con banderas locales activadas. Las pruebas SQL 015 de efectivo/TC siguen verdes.
 - [ ] Validar PWA, carga sin conexión, recarga y rutas en entorno de prueba, sin comprometer la versión estable.
 - [ ] Revisar rendimiento en red móvil y refrescos redundantes de Supabase (captura DevTools mostró múltiples consultas y una respuesta 409 durante una operación anterior; investigar antes de release si se repite).
 - [ ] Revisar el historial entre meses: los pagos reales no deben reescribirse ni mostrarse como deuda nueva.
+
+## Correcciones del cierre posterior a 015
+- [x] El formulario de Ahorro se reinicia cuando cambia el mes o espacio; el hook rechaza cambios si el período cargado no coincide con la selección activa.
+- [x] Añadida regresión unitaria para ahorros, resumen mensual y pagos vinculados (archivo `tests/savingsAndMovements.test.ts`).
+- [ ] Prueba manual de Ahorro: cambiar de mes durante edición, reservar, modificar, quitar y comprobar movimiento real nulo.
+- [ ] Prueba manual de alta/edición de movimientos con otro miembro del espacio.
+- [ ] Validación real de PWA en móvil/escritorio, instalación, actualización y aviso sin conexión.
 
 ## Pendientes de producto que NO deben pasar inadvertidos
 1. **Versionado efectivo de nombre, monto base y día de vencimiento**: incorporado en la migración 015 y conectado al frontend bajo bandera, pendiente de validación manual de pantalla. Las ediciones históricas anteriores a 015 no pueden reconstruirse; `is_active` tampoco tiene historial retroactivo.

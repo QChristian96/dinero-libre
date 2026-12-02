@@ -29,9 +29,16 @@ Estado: **candidato a validación**, NO se considera publicado ni completamente 
 - [ ] Validar el flujo completo desde la UI para una obligación de diciembre 2026, ausencia en enero 2027, cierre desde el próximo mes y un pago con tarjeta. La prueba SQL 014 cubrió efectivo, fechas y rechazo fuera de vigencia; todavía falta la validación TC y de interfaz.
 - [x] El propietario confirmó la prueba funcional exitosa del versionado temporal de obligaciones con banderas locales activadas. Las pruebas SQL 015 de efectivo/TC siguen verdes.
 - [x] PWA: build validado automáticamente (manifiesto, íconos PNG y maskable, precache, y política de actualizaciones manuales) en run 46832503940.
-- [ ] **Probar en dispositivo real**: instalación, navegación, actualización diferida sin perder formularios, sin conexión, reconexión y rutas, según `docs/PWA_RELEASE_VALIDATION.md`.
+- [x] El propietario confirmó la instalación, el funcionamiento sin conexión y la reconexión de la PWA, así como el registro de gasto/ingreso tras volver en línea.
+- [ ] **Aún falta** probar la actualización de versión en el mismo origen con formulario abierto (Actualizar / Más tarde), y la navegación en varios tamaños de pantalla; ver `docs/PWA_RELEASE_VALIDATION.md`.
 - [ ] Revisar rendimiento en red móvil y refrescos redundantes de Supabase (captura DevTools mostró múltiples consultas y una respuesta 409 durante una operación anterior; investigar antes de release si se repite).
 - [ ] Revisar el historial entre meses: los pagos reales no deben reescribirse ni mostrarse como deuda nueva.
+
+## Revisión de movimientos y tarjeta
+- [x] Inspección de la ruta de ingresos/gastos: normalización por mes, correcciones de tarjeta, movimientos con categoría y exclusión de pagos al banco en estadísticas. Existen pruebas automatizadas en `tests/movements.test.ts` y `tests/creditCard.test.ts`.
+- [x] Corregido el manejo de `23505` al insertar un movimiento: solo un reintento idéntico cuenta como éxito; una clave reutilizada con información distinta muestra un error.
+- [ ] Regresión de usuario en interfaz: nuevo ingreso, nuevo gasto, editar, repetir envío y cambiar de espacio. Confirmar que el resumen y el disponible no duplican importes.
+- [ ] Regresión de tarjeta desde interfaz con datos de prueba: consumo, corrección, pago parcial, deuda y saldos; las pruebas unitarias/SQL no sustituyen esta comprobación.
 
 ## Correcciones del cierre posterior a 015
 - [x] El formulario de Ahorro se reinicia cuando cambia el mes o espacio; el hook rechaza cambios si el período cargado no coincide con la selección activa.

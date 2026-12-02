@@ -108,13 +108,29 @@ export function useTransactions(spaceId: string | null, periodKey = '') {
     if (error?.code === '23505') {
       // Un reintento idéntico es correcto; una colisión con datos diferentes
       // no puede reportarse como movimiento guardado.
-      const { data: existing, error: lookupError } = await supabase
-        .from('transactions')
-        .select(`space_id, transaction_type, amount, category_id, description, occurred_on${CATEGORY_BUDGETS_ENABLED ? ', meal_type' : ''}`)
-        .eq('space_id', spaceId)
-        .eq('idempotency_key', input.idempotency_key)
-        .maybeSingle()
-      if (lookupError || !existing) return 'No pudimos confirmar este movimiento. Actualiza la lista antes de reintentar.'
+      const duplicateQuery = supabase.from('transactions')
+      const baseFields = 'space_id, transaction_type, amount, category_id, description, occurred_on'
+      const lookup = CATEGORY_BUDGETS_ENABLED
+        ? await duplicateQuery
+          .select('space_id, transaction_type, amount, category_id, description, occurred_on, meal_type')
+          .eq('space_id', spaceId)
+          .eq('idempotency_key', input.idempotency_key)
+          .maybeSingle()
+        : await duplicateQuery
+          .select(baseFields)
+          .eq('space_id', spaceId)
+          .eq('idempotency_key', input.idempotency_key)
+          .maybeSingle()
+      if (lookup.error || !lookup.data) return 'No pudimos confirmar este movimiento. Actualiza la lista antes de reintentar.'
+      const existing = lookup.data as {
+        space_id: string
+        transaction_type: TransactionType
+        amount: string | number
+        category_id: string
+        description: string | null
+        occurred_on: string
+        meal_type?: MealType | null
+      }
       const sameMovement = existing.space_id === spaceId
         && existing.transaction_type === input.transaction_type
         && toCents(existing.amount) === toCents(input.amount)

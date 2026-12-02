@@ -341,8 +341,10 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
         /> : section === 'configuracion' ? <SpacesPanel userId={userId} userEmail={userEmail} displayName={userDisplayName} spaces={spaces.spaces} selectedSpace={spaces.selectedSpace} isLoading={spaces.isLoading} error={spaces.error} onRetry={spaces.retry} onSelectSpace={spaces.selectSpace} onUserUpdated={onUserUpdated} onSignOut={signOut} /> : <EmptySection section={section} onOpenForm={openForm} onSignOut={signOut} />}
       </main>
 
-      {!formOpen && !quickObligationOpen && section !== 'configuracion' && <button type="button" className="floating-add" onClick={() => setQuickMenuOpen(true)} aria-label="Abrir registro rápido" aria-haspopup="dialog"><Icon name="plus" size={25} /></button>}
-      <nav className="bottom-nav" aria-label="Navegación móvil">{mobileNavItems.map((item) => <NavButton key={item.id} item={item} active={section === item.id} onClick={() => navigate(item.id)} />)}</nav>
+      <nav className="bottom-nav" aria-label="Navegación móvil">
+        {mobileNavItems.map((item) => <NavButton key={item.id} item={item} active={section === item.id} onClick={() => navigate(item.id)} />)}
+        {!formOpen && !quickObligationOpen && section !== 'configuracion' && <button type="button" className="floating-add" onClick={() => setQuickMenuOpen(true)} aria-label="Abrir registro rápido" aria-haspopup="dialog"><Icon name="plus" size={25} /></button>}
+      </nav>
       {quickMenuOpen && <QuickActionMenu
         onClose={() => setQuickMenuOpen(false)}
         onExpense={() => openMovement('expense')}

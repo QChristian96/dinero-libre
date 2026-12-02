@@ -1,8 +1,9 @@
 import type { Category, FinancialTransaction } from '../hooks/useTransactions'
 import type { CreditCardEntry } from './creditCard.ts'
+import type { DeferredPurchase } from './deferredPurchases.ts'
 
 export type MovementItem = FinancialTransaction & {
-  source: 'transaction' | 'credit_card'
+  source: 'transaction' | 'credit_card' | 'deferred'
   creditCardEntryType?: 'consumption' | 'correction'
   operationId?: string
 }
@@ -17,9 +18,12 @@ export function mergeMovements(
   creditCardEntries: CreditCardEntry[],
   categories: Category[],
   spaceId: string | null,
+  deferredPurchases: DeferredPurchase[] = [],
+  deferredPaymentTransactionIds: Iterable<string> = [],
 ): MovementItem[] {
   const categoryNames = new Map(categories.map((category) => [category.id, category.name]))
-  const items: MovementItem[] = transactions.map((transaction) => ({
+  const repaymentIds = new Set(deferredPaymentTransactionIds)
+  const items: MovementItem[] = transactions.filter((transaction) => !repaymentIds.has(transaction.id)).map((transaction) => ({
     ...transaction,
     source: 'transaction',
     operationId: transaction.id,
@@ -51,6 +55,27 @@ export function mergeMovements(
         source: 'credit_card',
         creditCardEntryType: isCorrection ? 'correction' : 'consumption',
         operationId,
+      })
+    }
+  }
+
+  if (spaceId) {
+    for (const purchase of deferredPurchases) {
+      if (purchase.space_id !== spaceId) continue
+      items.push({
+        id: `deferred:${purchase.id}`,
+        operationId: `deferred:${purchase.id}`,
+        space_id: purchase.space_id,
+        created_by: purchase.created_by,
+        transaction_type: 'expense',
+        amount: purchase.amount,
+        category_id: purchase.category_id,
+        description: purchase.description || 'Compra para pagar después',
+        occurred_on: purchase.occurred_on,
+        created_at: purchase.created_at,
+        categories: { name: categoryNames.get(purchase.category_id) ?? purchase.category_id },
+        source: 'deferred',
+        meal_type: null,
       })
     }
   }

@@ -381,6 +381,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
       {quickObligationOpen && <QuickObligationForm
         spaceName={spaces.selectedSpace?.name ?? null}
         validityEnabled={recurringExpenses.validityEnabled}
+        endMonthEnabled={recurringExpenses.endMonthEnabled}
         existingExpenses={recurringExpenses.expenses}
         onClose={() => setQuickObligationOpen(false)}
         onSave={recurringExpenses.createExpense}
@@ -429,9 +430,10 @@ function QuickActionMenu({ onClose, onExpense, onIncome, onObligation, onSavings
   )
 }
 
-function QuickObligationForm({ spaceName, validityEnabled, existingExpenses, onClose, onSave }: {
+function QuickObligationForm({ spaceName, validityEnabled, endMonthEnabled, existingExpenses, onClose, onSave }: {
   spaceName: string | null
   validityEnabled: boolean
+  endMonthEnabled: boolean
   existingExpenses: RecurringExpense[]
   onClose: () => void
   onSave: ReturnType<typeof useRecurringExpenses>['createExpense']
@@ -441,6 +443,7 @@ function QuickObligationForm({ spaceName, validityEnabled, existingExpenses, onC
   const [dueDay, setDueDay] = useState('15')
   const [variable, setVariable] = useState(false)
   const [advanced, setAdvanced] = useState(false)
+  const [oneMonthOnly, setOneMonthOnly] = useState(false)
   const [startMonth, setStartMonth] = useState(getLocalMonthValue)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -475,6 +478,7 @@ function QuickObligationForm({ spaceName, validityEnabled, existingExpenses, onC
         is_active: true,
         amount_mode: variable ? 'variable' : 'fixed',
         starts_on: validityEnabled ? `${startMonth}-01` : null,
+        ends_on: endMonthEnabled && oneMonthOnly ? `${startMonth}-01` : null,
       })
       if (result) setError(result)
       else onClose()
@@ -495,6 +499,7 @@ function QuickObligationForm({ spaceName, validityEnabled, existingExpenses, onC
           <label>¿Qué debes pagar?<input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Ej. Internet, alquiler, luz" maxLength={120} disabled={saving} required /></label>
           {possibleDuplicate && <p className="ux-duplicate-note" role="status">Ya existe una obligación llamada «{possibleDuplicate.name}» en este espacio ({possibleDuplicate.is_active ? 'en uso' : 'archivada'}). Puedes reutilizarla o continuar si realmente necesitas otra.</p>}
           <div className="ux-obligation-two"><label>¿Cuánto?<span className="ux-currency-field"><span>S/</span><input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" disabled={saving} required /></span></label><label>Día de pago<input type="number" min="1" max="31" value={dueDay} onChange={(event) => setDueDay(event.target.value)} disabled={saving} required /></label></div>
+          {endMonthEnabled && <div className="ux-repeat-options" role="group" aria-label="Frecuencia"><button type="button" className={!oneMonthOnly ? 'active' : ''} aria-pressed={!oneMonthOnly} disabled={saving} onClick={() => setOneMonthOnly(false)}>Cada mes</button><button type="button" className={oneMonthOnly ? 'active' : ''} aria-pressed={oneMonthOnly} disabled={saving} onClick={() => setOneMonthOnly(true)}>Solo este mes</button></div>}
           <button type="button" className="ux-advanced-toggle" aria-expanded={advanced} onClick={() => setAdvanced((value) => !value)}>Más opciones <span aria-hidden="true">{advanced ? '⌃' : '⌄'}</span></button>
           {advanced && <div className="ux-obligation-advanced"><label className="ux-advanced-check"><input type="checkbox" checked={variable} onChange={(event) => setVariable(event.target.checked)} disabled={saving} /><span><strong>El importe cambia cada mes</strong><small>Ideal para recibos de luz y agua</small></span></label>{validityEnabled && <label>Empieza en el mes<input type="month" value={startMonth} onChange={(event) => setStartMonth(event.target.value)} disabled={saving} required /></label>}</div>}
           <p className="ux-obligation-footnote">Crear la obligación no registra un gasto. Se contabilizará cuando confirmes el pago.</p>
@@ -518,7 +523,7 @@ function Home({ userFirstName, spaces, transactions, budget, recurringExpenses, 
     ...paidRecurringCardIds,
   ])
   const pending = recurringExpenses.expenses
-    .filter((obligation) => obligation.is_active && !paidIds.has(obligation.id) && (!recurringExpenses.validityEnabled || getRecurringApplicability(obligation.starts_on, month) !== 'not_started'))
+    .filter((obligation) => obligation.is_active && !paidIds.has(obligation.id) && (!recurringExpenses.validityEnabled || !['not_started', 'ended'].includes(getRecurringApplicability(obligation.starts_on, month, obligation.ends_on))))
     .map((obligation) => ({ ...obligation, due: getRecurringDueDate(year, monthNumber, obligation.due_day) }))
     .sort((a, b) => a.due.localeCompare(b.due))
     .slice(0, 3)
@@ -599,7 +604,7 @@ function PlanningSection({ transactions, movements, budget, categoryBudgets, rec
     </div>
 
     <div id="planning-panel-obligaciones" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-obligaciones" hidden={visibleActiveTab !== 'obligaciones'}>
-      <RecurringExpensesPanel key={`${spaceId ?? ''}:${month}`} isActiveView={visibleActiveTab === 'obligaciones'} validityEnabled={recurringExpenses.validityEnabled} monthlyAmountsEnabled={recurringExpenses.monthlyAmountsEnabled} spaceName={spaceName} expenses={recurringExpenses.expenses} payments={recurringExpenses.payments} transactions={transactions.transactions} categories={transactions.categories} month={month} isLoading={recurringExpenses.isLoading || financialLoading} error={recurringExpenses.error ?? cardError} isRecordingPayments={recurringExpenses.isRecordingPayments} creditCardEnabled={creditCard.enabled} hasCreditCard={Boolean(creditCard.card)} creditCardPayments={creditCardPayments} onRetry={() => { recurringExpenses.refresh(); if (creditCard.enabled) creditCard.refresh() }} onCreate={recurringExpenses.createExpense} onUpdate={recurringExpenses.updateExpense} onDelete={recurringExpenses.deleteExpense} onSaveMonthlyAmount={recurringExpenses.saveMonthlyAmount} onLink={recurringExpenses.linkPayment} onUnlink={recurringExpenses.unlinkPayment} onRecordPayments={recurringExpenses.recordPayments} onRecordCardPayments={creditCard.recordConsumptions} onCheckCardPaidExpenses={creditCard.checkCardPaidExpenses} onPaymentsRecorded={onPaymentsRecorded} />
+      <RecurringExpensesPanel key={`${spaceId ?? ''}:${month}`} endMonthEnabled={recurringExpenses.endMonthEnabled} isActiveView={visibleActiveTab === 'obligaciones'} validityEnabled={recurringExpenses.validityEnabled} monthlyAmountsEnabled={recurringExpenses.monthlyAmountsEnabled} spaceName={spaceName} expenses={recurringExpenses.expenses} payments={recurringExpenses.payments} transactions={transactions.transactions} categories={transactions.categories} month={month} isLoading={recurringExpenses.isLoading || financialLoading} error={recurringExpenses.error ?? cardError} isRecordingPayments={recurringExpenses.isRecordingPayments} creditCardEnabled={creditCard.enabled} hasCreditCard={Boolean(creditCard.card)} creditCardPayments={creditCardPayments} onRetry={() => { recurringExpenses.refresh(); if (creditCard.enabled) creditCard.refresh() }} onCreate={recurringExpenses.createExpense} onUpdate={recurringExpenses.updateExpense} onDelete={recurringExpenses.deleteExpense} onSaveMonthlyAmount={recurringExpenses.saveMonthlyAmount} onLink={recurringExpenses.linkPayment} onUnlink={recurringExpenses.unlinkPayment} onRecordPayments={recurringExpenses.recordPayments} onRecordCardPayments={creditCard.recordConsumptions} onCheckCardPaidExpenses={creditCard.checkCardPaidExpenses} onPaymentsRecorded={onPaymentsRecorded} />
     </div>
 
     <div id="planning-panel-ahorro" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-ahorro" hidden={visibleActiveTab !== 'ahorro'}>

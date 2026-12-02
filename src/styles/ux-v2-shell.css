@@ -472,3 +472,40 @@
   color: #15283e;
   box-shadow: 0 2px 7px rgba(20, 42, 73, .09);
 }
+
+/* UX v2: acceso rápido exclusivo a Gasto e Ingreso, sin ruido administrativo. */
+.ux-v2 .ux-quick-actions { gap: 12px; }
+.ux-v2 .ux-quick-action { min-height: 80px; }
+.ux-v2 .ux-add-obligation {
+  border-radius: 12px;
+  padding: 10px 13px;
+  background: #1d344f;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+.ux-v2 .recurring-panel > .planning-intro { color: #74849a; font-size: 12px; margin: 3px 0 18px; line-height: 1.5; }
+.ux-v2 .ux-batch-toggle { display: flex; justify-content: flex-end; margin: 4px 0 13px; }
+.ux-v2 .ux-batch-toggle .text-button { font-size: 11px; color: #526b86; }
+.ux-v2 .recurring-card { align-items: center; border-radius: 17px; box-shadow: 0 6px 20px rgba(30,54,78,.04); }
+.ux-v2 .recurring-card .ux-pay-one {
+  min-height: 35px;
+  min-width: 84px;
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 12px;
+  background: #1d344f;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  justify-self: start;
+  grid-column: 1;
+}
+.ux-v2 .recurring-card .ux-pay-one:disabled { opacity: .55; }
+.ux-v2 .recurring-card .ux-pay-one:active { transform: scale(.97); }
+@media (max-width: 540px) {
+  .ux-v2 .recurring-panel > .section-heading { gap: 10px; }
+  .ux-v2 .recurring-card { padding: 14px; row-gap: 10px; }
+  .ux-v2 .recurring-card .recurring-status { grid-column: 1; }
+  .ux-v2 .recurring-card .ux-pay-one { grid-column: 1; }
+}

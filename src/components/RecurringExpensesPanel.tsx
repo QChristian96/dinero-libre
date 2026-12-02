@@ -9,7 +9,7 @@ import type { CreditCardRecurringPaymentDetail } from '../lib/creditCard'
 import type { Category, FinancialTransaction } from '../hooks/useTransactions'
 
 type AmountMode = 'fixed' | 'variable'
-type RecurringFilter = 'pending' | 'paid' | 'all'
+type RecurringFilter = 'pending' | 'paid' | 'all' | 'archived'
 type PaymentMethod = 'cash' | 'credit_card'
 
 type PaymentDraft = {
@@ -49,6 +49,7 @@ type RecurringExpensesPanelProps = {
   onRetry: () => void
   onCreate: (input: ExpenseInput) => Promise<string | null>
   onUpdate: (id: string, input: ExpenseInput) => Promise<string | null>
+  onDelete: (id: string) => Promise<string | null>
   onSaveMonthlyAmount: (expenseId: string, amount: number | null) => Promise<string | null>
   onLink: (expenseId: string, transactionId: string) => Promise<string | null>
   onUnlink: (paymentId: string) => Promise<string | null>
@@ -117,6 +118,7 @@ function RecurringExpensesPanel({
   onRetry,
   onCreate,
   onUpdate,
+  onDelete,
   onSaveMonthlyAmount,
   onLink,
   onUnlink,
@@ -185,7 +187,7 @@ function RecurringExpensesPanel({
     return { expense, payment, cardPayment, paidCents, plannedCents, referenceCents, hasMonthlyAmount, dueDate, status, applicability, startMonth, statusLabel, statusClass }
   })
   const visibleExpenseRows = expenseRows
-    .filter(({ expense, payment, cardPayment, applicability }) => filter === 'all' || (filter === 'paid' ? Boolean(payment || cardPayment) : expense.is_active && !payment && !cardPayment && applicability !== 'not_started'))
+    .filter(({ expense, payment, cardPayment, applicability }) => filter === 'archived' ? !expense.is_active : expense.is_active && (filter === 'all' || (filter === 'paid' ? Boolean(payment || cardPayment) : !payment && !cardPayment && applicability !== 'not_started')))
     .sort((left, right) => {
       const rank = (row: typeof left) => {
         if (!row.expense.is_active) return 5
@@ -463,6 +465,7 @@ function RecurringExpensesPanel({
         <button type="button" className={filter === 'pending' ? 'active' : ''} aria-pressed={filter === 'pending'} onClick={() => setFilter('pending')}>Pendientes</button>
         <button type="button" className={filter === 'paid' ? 'active' : ''} aria-pressed={filter === 'paid'} onClick={() => setFilter('paid')}>Pagadas</button>
         <button type="button" className={filter === 'all' ? 'active' : ''} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>Todas</button>
+        {expenses.some((expense) => !expense.is_active) && <button type="button" className={filter === 'archived' ? 'active' : ''} aria-pressed={filter === 'archived'} onClick={() => setFilter('archived')}>Archivadas</button>}
       </div>}
 
       {(hasSelectableVisibleExpenses || hasUnknownStarts) && <div className="recurring-guidance">
@@ -545,8 +548,26 @@ function RecurringExpensesPanel({
                       })()
                     }}
                   >
-                    {expense.is_active ? 'Desactivar' : 'Reactivar'}
+                    {expense.is_active ? 'Dejar de usar' : 'Volver a usar'}
                   </button>
+                  <button className="text-button danger" disabled={isBusy} onClick={(event) => {
+                    event.currentTarget.closest('details')?.removeAttribute('open')
+                    if (!window.confirm(`¿Eliminar definitivamente «${expense.name}»? Si tiene pagos históricos, no podrá eliminarse y deberás usar «Dejar de usar». Si no tiene pagos, también se quitarán sus importes mensuales configurados.`)) return
+                    void (async () => {
+                      const error = await run(() => onDelete(expense.id))
+                      if (!error) {
+                        if (editing?.id === expense.id) setEditing(null)
+                        setSelectedExpenseIds((current) => current.filter((id) => id !== expense.id))
+                        setDrafts((current) => {
+                          const next = { ...current }
+                          delete next[expense.id]
+                          return next
+                        })
+                        if (linkingId === expense.id) setLinkingId(null)
+                        if (monthlyAmountEditingId === expense.id) setMonthlyAmountEditingId(null)
+                      }
+                    })()
+                  }}>Eliminar definitivamente</button>
                   {payment ? (
                     <button className="text-button danger" disabled={isBusy} onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); void run(() => onUnlink(payment.id)) }}>Desvincular pago</button>
                   ) : cardPayment ? (

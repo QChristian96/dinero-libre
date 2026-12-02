@@ -21,7 +21,7 @@ end $test$;
 
 with first_payment as (
  select * from public.record_deferred_purchase_payment(
-   current_setting('test.def_purchase')::uuid,5000,'2026-12-10',gen_random_uuid()
+   current_setting('test.def_purchase')::uuid,5000,'2026-12-02',gen_random_uuid()
  )
 ) select set_config('test.def_payment_tx',transaction_id::text,true) from first_payment;
 
@@ -47,13 +47,13 @@ exception when check_violation then raise notice 'OK: payment transaction protec
 do $test$
 begin
  perform public.record_deferred_purchase_payment(
- current_setting('test.def_purchase')::uuid,16000,'2027-01-01',gen_random_uuid());
+ current_setting('test.def_purchase')::uuid,16000,'2026-12-02',gen_random_uuid());
  raise exception 'Overpayment accepted';
 exception when check_violation then raise notice 'OK: excess repayment rejected'; end $test$;
 
 -- Completar la deuda restante.
 select * from public.record_deferred_purchase_payment(
- current_setting('test.def_purchase')::uuid,15000,'2027-01-10',gen_random_uuid()
+ current_setting('test.def_purchase')::uuid,15000,'2026-12-02',gen_random_uuid()
 );
 
 do $test$
@@ -73,14 +73,22 @@ with purchase as (
  returning id
 ) select set_config('test.def_retry',id::text,true) from purchase;
 select * from public.record_deferred_purchase_payment(
- current_setting('test.def_retry')::uuid,1000,'2026-12-11',current_setting('test.def_key')::uuid);
+ current_setting('test.def_retry')::uuid,1000,'2026-12-02',current_setting('test.def_key')::uuid);
 do $test$
 declare was_reused boolean;
 begin
  select reused into was_reused from public.record_deferred_purchase_payment(
- current_setting('test.def_retry')::uuid,1000,'2026-12-11',current_setting('test.def_key')::uuid);
+ current_setting('test.def_retry')::uuid,1000,'2026-12-02',current_setting('test.def_key')::uuid);
  if was_reused is distinct from true then raise exception 'Idempotent retry failed'; end if;
 end $test$;
+
+-- No permitir pagos futuros que falsearían el dinero disponible.
+do $test$
+begin
+ perform public.record_deferred_purchase_payment(
+ current_setting('test.def_retry')::uuid,100,'2027-01-01',gen_random_uuid());
+ raise exception 'Future repayment accepted';
+exception when check_violation then raise notice 'OK: future repayment rejected'; end $test$;
 
 -- No se permite una categoría de ingreso en compra.
 do $test$

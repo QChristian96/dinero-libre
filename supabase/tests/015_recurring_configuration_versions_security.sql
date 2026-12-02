@@ -26,10 +26,10 @@ values
 do $$
 declare expense_id uuid:=current_setting('app.expense_id')::uuid;
 begin
-  if public.effective_recurring_planned_amount(expense_id,2026,10,90) <> 90
-    or public.effective_recurring_planned_amount(expense_id,2026,11,90) <> 100
-    or public.effective_recurring_planned_amount(expense_id,2026,12,90) <> 120
-    or public.effective_recurring_planned_amount(expense_id,2027,1,90) <> 100
+  if public.effective_recurring_planned_amount(expense_id,2026,10::smallint,90::numeric) <> 90
+    or public.effective_recurring_planned_amount(expense_id,2026,11::smallint,90::numeric) <> 100
+    or public.effective_recurring_planned_amount(expense_id,2026,12::smallint,90::numeric) <> 120
+    or public.effective_recurring_planned_amount(expense_id,2027,1::smallint,90::numeric) <> 100
   then raise exception 'Error de precedencia temporal de importe'; end if;
 end $$;
 

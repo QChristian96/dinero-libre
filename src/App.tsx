@@ -349,6 +349,8 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
           onMonthChange={setSelectedMonth}
           onPaymentsRecorded={refreshAfterRecurringPayments}
           onCreditCardChanged={refreshAfterCreditCard}
+          onQuickAddObligation={() => setQuickObligationOpen(true)}
+          onQuickPayObligation={(expenseId) => setQuickPayExpense(recurringExpenses.expenses.find((expense) => expense.id === expenseId) ?? null)}
         /> : section === 'configuracion' ? <SpacesPanel userId={userId} userEmail={userEmail} displayName={userDisplayName} spaces={spaces.spaces} selectedSpace={spaces.selectedSpace} isLoading={spaces.isLoading} error={spaces.error} onRetry={spaces.retry} onSelectSpace={spaces.selectSpace} onUserUpdated={onUserUpdated} onSignOut={signOut} /> : <EmptySection section={section} onOpenForm={openForm} onSignOut={signOut} />}
       </main>
 
@@ -360,8 +362,6 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
         onClose={() => setQuickMenuOpen(false)}
         onExpense={() => openMovement('expense')}
         onIncome={() => openMovement('income')}
-        onObligation={() => { setQuickMenuOpen(false); setQuickObligationOpen(true) }}
-        onSavings={() => { setQuickMenuOpen(false); setPlanningTab('ahorro'); navigate('planificacion') }}
       />}
       {selectedQuickPaymentExpense && spaces.selectedSpace && <QuickRecurringPayment
         key={`${spaces.selectedSpace.id}:${selectedMonth}:${selectedQuickPaymentExpense.id}`}
@@ -405,7 +405,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
 }
 
 
-function QuickActionMenu({ onClose, onExpense, onIncome, onObligation, onSavings }: { onClose: () => void; onExpense: () => void; onIncome: () => void; onObligation: () => void; onSavings: () => void }) {
+function QuickActionMenu({ onClose, onExpense, onIncome }: { onClose: () => void; onExpense: () => void; onIncome: () => void }) {
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
     window.addEventListener('keydown', closeOnEscape)
@@ -414,8 +414,6 @@ function QuickActionMenu({ onClose, onExpense, onIncome, onObligation, onSavings
   const actions = [
     { emoji: '🛒', title: 'Gasto', help: 'Una compra o pago del día', onClick: onExpense },
     { emoji: '💸', title: 'Ingreso', help: 'Dinero que recibiste', onClick: onIncome },
-    { emoji: '📅', title: 'Obligación', help: 'Internet, alquiler, luz y más', onClick: onObligation },
-    { emoji: '🎯', title: 'Ahorro mensual', help: 'Configura cuánto separar cada mes', onClick: onSavings },
   ]
   return (
     <div className="ux-quick-backdrop" role="presentation" onMouseDown={onClose}>
@@ -578,7 +576,7 @@ function Home({ userFirstName, spaces, transactions, budget, recurringExpenses, 
   </>
 }
 
-function PlanningSection({ transactions, movements, budget, categoryBudgets, recurringExpenses, monthlySavings, creditCard, creditCardPayments, month, spaceName, spaceId, currentUserId, activeTab, onTabChange, onMonthChange, onPaymentsRecorded, onCreditCardChanged }: { transactions: ReturnType<typeof useTransactions>; movements: MovementItem[]; budget: ReturnType<typeof useBudget>; categoryBudgets: ReturnType<typeof useCategoryBudgets>; recurringExpenses: ReturnType<typeof useRecurringExpenses>; monthlySavings: ReturnType<typeof useMonthlySavings>; creditCard: ReturnType<typeof useCreditCard>; creditCardPayments: ReturnType<typeof getCreditCardRecurringPaymentDetails>; month: string; spaceName: string | null; spaceId: string | null; currentUserId: string; activeTab: PlanningTab; onTabChange: (tab: PlanningTab) => void; onMonthChange: (month: string) => void; onPaymentsRecorded: () => Promise<boolean>; onCreditCardChanged: () => Promise<boolean> }) {
+function PlanningSection({ transactions, movements, budget, categoryBudgets, recurringExpenses, monthlySavings, creditCard, creditCardPayments, month, spaceName, spaceId, currentUserId, activeTab, onTabChange, onMonthChange, onPaymentsRecorded, onCreditCardChanged, onQuickAddObligation, onQuickPayObligation }: { transactions: ReturnType<typeof useTransactions>; movements: MovementItem[]; budget: ReturnType<typeof useBudget>; categoryBudgets: ReturnType<typeof useCategoryBudgets>; recurringExpenses: ReturnType<typeof useRecurringExpenses>; monthlySavings: ReturnType<typeof useMonthlySavings>; creditCard: ReturnType<typeof useCreditCard>; creditCardPayments: ReturnType<typeof getCreditCardRecurringPaymentDetails>; month: string; spaceName: string | null; spaceId: string | null; currentUserId: string; activeTab: PlanningTab; onTabChange: (tab: PlanningTab) => void; onMonthChange: (month: string) => void; onPaymentsRecorded: () => Promise<boolean>; onCreditCardChanged: () => Promise<boolean>; onQuickAddObligation: () => void; onQuickPayObligation: (expenseId: string) => void }) {
   const visibleActiveTab = activeTab === 'tarjeta' && !creditCard.enabled ? 'presupuestos' : activeTab
   const summary = summarizeMonth(movements, month)
   const budgetProgress = budget.budget ? calculateBudgetProgress(budget.budget.amount, summary.expenseCents) : null
@@ -604,7 +602,7 @@ function PlanningSection({ transactions, movements, budget, categoryBudgets, rec
     </div>
 
     <div id="planning-panel-obligaciones" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-obligaciones" hidden={visibleActiveTab !== 'obligaciones'}>
-      <RecurringExpensesPanel key={`${spaceId ?? ''}:${month}`} endMonthEnabled={recurringExpenses.endMonthEnabled} isActiveView={visibleActiveTab === 'obligaciones'} validityEnabled={recurringExpenses.validityEnabled} monthlyAmountsEnabled={recurringExpenses.monthlyAmountsEnabled} spaceName={spaceName} expenses={recurringExpenses.expenses} payments={recurringExpenses.payments} transactions={transactions.transactions} categories={transactions.categories} month={month} isLoading={recurringExpenses.isLoading || financialLoading} error={recurringExpenses.error ?? cardError} isRecordingPayments={recurringExpenses.isRecordingPayments} creditCardEnabled={creditCard.enabled} hasCreditCard={Boolean(creditCard.card)} creditCardPayments={creditCardPayments} onRetry={() => { recurringExpenses.refresh(); if (creditCard.enabled) creditCard.refresh() }} onCreate={recurringExpenses.createExpense} onUpdate={recurringExpenses.updateExpense} onDelete={recurringExpenses.deleteExpense} onSaveMonthlyAmount={recurringExpenses.saveMonthlyAmount} onLink={recurringExpenses.linkPayment} onUnlink={recurringExpenses.unlinkPayment} onRecordPayments={recurringExpenses.recordPayments} onRecordCardPayments={creditCard.recordConsumptions} onCheckCardPaidExpenses={creditCard.checkCardPaidExpenses} onPaymentsRecorded={onPaymentsRecorded} />
+      <RecurringExpensesPanel onQuickCreate={onQuickAddObligation} onQuickPay={onQuickPayObligation} key={`${spaceId ?? ''}:${month}`} endMonthEnabled={recurringExpenses.endMonthEnabled} isActiveView={visibleActiveTab === 'obligaciones'} validityEnabled={recurringExpenses.validityEnabled} monthlyAmountsEnabled={recurringExpenses.monthlyAmountsEnabled} spaceName={spaceName} expenses={recurringExpenses.expenses} payments={recurringExpenses.payments} transactions={transactions.transactions} categories={transactions.categories} month={month} isLoading={recurringExpenses.isLoading || financialLoading} error={recurringExpenses.error ?? cardError} isRecordingPayments={recurringExpenses.isRecordingPayments} creditCardEnabled={creditCard.enabled} hasCreditCard={Boolean(creditCard.card)} creditCardPayments={creditCardPayments} onRetry={() => { recurringExpenses.refresh(); if (creditCard.enabled) creditCard.refresh() }} onCreate={recurringExpenses.createExpense} onUpdate={recurringExpenses.updateExpense} onDelete={recurringExpenses.deleteExpense} onSaveMonthlyAmount={recurringExpenses.saveMonthlyAmount} onLink={recurringExpenses.linkPayment} onUnlink={recurringExpenses.unlinkPayment} onRecordPayments={recurringExpenses.recordPayments} onRecordCardPayments={creditCard.recordConsumptions} onCheckCardPaidExpenses={creditCard.checkCardPaidExpenses} onPaymentsRecorded={onPaymentsRecorded} />
     </div>
 
     <div id="planning-panel-ahorro" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-ahorro" hidden={visibleActiveTab !== 'ahorro'}>

@@ -60,7 +60,7 @@ Estado: **candidato a validación**, NO se considera publicado ni completamente 
 - [x] Corrección y anulación **solo para compras sin abonos**, con razón obligatoria, auditoría de antes/después y estado anulado (migración 017). Compras con abonos siguen bloqueadas para evitar distorsionar efectivo/deuda.
 - [x] Migración 017 aplicada al Supabase autorizado `dinero-libre`, versión `20261202083157`. Pruebas SQL con ROLLBACK realizadas antes y después: corrección, anulación, auditoría inmutable, prohibición si existen pagos y permisos entre espacios.
 - [x] React muestra opciones únicamente dentro del detalle, no en las filas. Incluye historial consultable y apartado secundario de anuladas, bajo `VITE_DEFERRED_CORRECTIONS_ENABLED`.
-- [ ] Probar en interfaz **corregir S/ 200 a S/ 150, cambiar categoría, comprobar saldo y gastos, anular una compra sin abonos y revisar historial**. Confirmar que una compra parcialmente pagada no ofrece corrección.
+- [x] **Prueba funcional confirmada por el propietario (02/12/2026):** corregir S/ 200 a S/ 150, cambiar categoría, revisar saldo y gastos, anular una compra sin abonos, consultar historial y comprobar el bloqueo de corrección con abonos.
 - [ ] Definir recuperación segura de errores en compras que ya tienen abonos (reversiones), sin cancelar directamente movimientos de efectivo.
 - [ ] El módulo avanzado de tarjeta permanece desactivado; no eliminar tablas ni código de tarjeta.
 - [ ] No ejecutar `db push` indiscriminadamente: el historial remoto registra 014–017, pero falta conciliar 001–013.

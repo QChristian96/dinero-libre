@@ -446,3 +446,29 @@
   font-size: 12px;
   line-height: 1.5;
 }
+
+/* Frecuencia rápida: la opción de un solo mes se muestra tras migración 014. */
+.ux-v2 .ux-repeat-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--ux-border);
+  border-radius: 12px;
+  background: #eef2f9;
+}
+.ux-v2 .ux-repeat-options button {
+  min-height: 43px;
+  padding: 9px 7px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #52657f;
+  font-size: 12px;
+  font-weight: 800;
+}
+.ux-v2 .ux-repeat-options button.active {
+  background: #fff;
+  color: #15283e;
+  box-shadow: 0 2px 7px rgba(20, 42, 73, .09);
+}

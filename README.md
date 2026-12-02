@@ -110,6 +110,25 @@ VITE_RECURRING_MONTHLY_AMOUNTS_ENABLED=true
 Sin esa variable, la aplicación no consulta la tabla 011 y continúa usando
 `planned_amount` como referencia para todos los meses.
 
+La modalidad **Solo este mes** de Dinero Libre 2.0 depende de la migración
+`supabase/migrations/014_recurring_expense_end_month.sql`. Esta migración agrega
+`ends_on` y protege los períodos posteriores al fin de vigencia frente a pagos
+con efectivo, con tarjeta y cambios de importes mensuales. No elimina ni
+reescribe pagos existentes. **No habilitar antes de aplicar y probar la migración
+en una base de desarrollo.**
+
+Después de aplicar y verificar 014 (y las migraciones anteriores), configurar:
+
+```env
+VITE_RECURRING_VALIDITY_ENABLED=true
+VITE_RECURRING_END_MONTH_ENABLED=true
+```
+
+Sin la nueva bandera, el frontend no consulta ni envía `ends_on`, y la opción
+`Solo este mes` permanece oculta. El modelo de versionado de nombre, día de
+vencimiento y otros atributos con vigencia temporal aún está pendiente; no
+confundir un pago histórico inmutable con la versión histórica del formulario.
+
 La migración `supabase/migrations/012_credit_card_mvp.sql` prepara el modelo y
 las operaciones seguras del MVP de tarjeta de crédito. La interfaz permanece
 desactivada por defecto y se habilita solo con:

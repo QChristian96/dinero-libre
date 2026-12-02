@@ -15,6 +15,17 @@ export type DeferredPurchase = {
   updated_at?: string
 }
 
+export type DeferredPurchaseChange = {
+  id: string
+  deferred_purchase_id: string
+  action: 'correct' | 'cancel'
+  reason: string
+  changed_at: string
+  changed_by: string
+  before_data: Record<string, unknown>
+  after_data: Record<string, unknown>
+}
+
 export type DeferredPayment = {
   id: string
   deferred_purchase_id: string

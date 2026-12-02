@@ -1,0 +1,44 @@
+/* Dinero Libre 2.0: pago de obligación en una hoja móvil.
+   La lógica financiera y su RPC permanecen en los hooks existentes. */
+.ux-v2 .ux-payment-backdrop {
+  position: fixed; z-index: 68; inset: 0;
+  display: flex; justify-content: center; align-items: flex-end;
+  background: rgba(13, 29, 49, .48);
+  animation: ux-payment-shade .18s ease-out both;
+}
+.ux-v2 .ux-payment-sheet {
+  width: min(100%, 560px);
+  max-height: 93dvh; overflow-y: auto; overscroll-behavior: contain;
+  padding: 10px 18px calc(22px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: #fff;
+  box-shadow: 0 -18px 54px rgba(21,40,62,.23);
+  animation: ux-payment-slide .28s cubic-bezier(.32,.72,0,1) both;
+}
+.ux-v2 .ux-payment-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 19px; }
+.ux-v2 .ux-payment-head h2 { margin: 4px 0; color: #15283e; font-size: 22px; }
+.ux-v2 .ux-payment-head p { margin: 4px 0 0; color: #75829b; font-size: 11px; }
+.ux-v2 .ux-payment-eyebrow { color: #60738d; font-weight: 800; font-size: 10px; letter-spacing: .09em; }
+.ux-v2 .ux-payment-head > button { width: 35px; height: 35px; flex: 0 0 35px; border: 0; border-radius: 50%; background: #f0f3f9; color: #445776; font-size: 24px; }
+.ux-v2 .ux-payment-form { display: grid; gap: 13px; }
+.ux-v2 .ux-payment-amount { display: grid; gap: 5px; padding: 17px; text-align: center; border: 1px solid #e8edf5; background: #f6f8ff; border-radius: 16px; }
+.ux-v2 .ux-payment-amount > span { font-size: 11px; color: #64758b; }
+.ux-v2 .ux-payment-amount > strong { font-size: 32px; color: #15283e; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.ux-v2 .ux-payment-amount > small { font-size: 10px; line-height: 1.5; color: #77849a; }
+.ux-v2 .ux-payment-money-input { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 24px; font-weight: 800; color: #15283e; }
+.ux-v2 .ux-payment-money-input input { width: min(65%, 200px); min-height: 44px; padding: 5px 7px; font-size: 26px; font-weight: 800; border: 1px solid #ced8e9; border-radius: 9px; color: #15283e; background: #fff; }
+.ux-v2 .ux-payment-more { display: flex; justify-content: space-between; align-items: center; min-height: 42px; padding: 7px 0; border: 0; background: transparent; color: #315f88; font-size: 12px; font-weight: 750; }
+.ux-v2 .ux-payment-extra { display: grid; gap: 12px; padding: 12px; background: #f6f8fd; border-radius: 12px; }
+.ux-v2 .ux-payment-extra label { display: grid; gap: 6px; font-size: 12px; font-weight: 700; color: #15283e; }
+.ux-v2 .ux-payment-extra input,
+.ux-v2 .ux-payment-extra select { min-height: 43px; width: 100%; padding: 9px; border: 1px solid #d8e0ed; border-radius: 10px; background: #fff; color: #15283e; font-size: 16px; }
+.ux-v2 .ux-payment-note { margin: 0; font-size: 11px; line-height: 1.55; color: #697890; }
+.ux-v2 .ux-payment-message { margin: 0; padding: 10px; border-radius: 10px; color: #17684b; background: #e9f7ef; font-size: 12px; }
+.ux-v2 .ux-payment-error { margin: 0; padding: 10px; border-radius: 10px; background: #fff0f2; color: #ac354e; font-size: 12px; line-height: 1.5; }
+.ux-v2 .ux-payment-confirm { min-height: 50px; padding: 12px; border: 0; border-radius: 13px; color: #fff; background: #15283e; font-weight: 800; font-size: 14px; }
+.ux-v2 .ux-payment-confirm:disabled { opacity: .55; cursor: not-allowed; }
+.ux-v2 .ux-payment-other { min-height: 43px; border: 0; background: transparent; color: #315f88; font-size: 11px; font-weight: 700; text-decoration: underline; }
+@keyframes ux-payment-shade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ux-payment-slide { from { transform: translateY(105%); } to { transform: translateY(0); } }
+@media (min-width: 800px) { .ux-v2 .ux-payment-sheet { margin-bottom: 22px; border-radius: 24px; } }
+@media (prefers-reduced-motion: reduce) { .ux-v2 .ux-payment-backdrop, .ux-v2 .ux-payment-sheet { animation: none; } }

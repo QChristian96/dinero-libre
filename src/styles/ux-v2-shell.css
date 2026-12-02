@@ -598,3 +598,14 @@
 @media (min-width: 650px) {
   .ux-v2 .deferred-payment-backdrop { align-items: center; }
 }
+
+/* Corrección/auditoría de compras: acciones sólo dentro del detalle. */
+.ux-v2 .deferred-management-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
+.ux-v2 .deferred-management-actions button { min-height: 39px; }
+.ux-v2 .deferred-payment-dialog select { width: 100%; min-height: 46px; padding: 10px; border: 1px solid #d4dfeb; border-radius: 11px; color: #213750; background: #fbfcff; }
+.ux-v2 .deferred-cancelled-list { margin-top: 16px; border-top: 1px solid #e1e7ef; padding-top: 12px; }
+.ux-v2 .deferred-cancelled-list > summary,
+.ux-v2 .deferred-purchase-history > summary { cursor: pointer; font-size: 12px; font-weight: 700; color: #48637b; padding: 8px 0; }
+.ux-v2 .deferred-cancelled-list > button { margin-top: 8px; width: 100%; opacity: .78; }
+.ux-v2 .deferred-purchase-history { border-top: 1px solid #e1e7ef; margin: 12px 0; padding-top: 8px; }
+.ux-v2 .deferred-purchase-history p { margin: 8px 0; padding: 8px; border-radius: 8px; background: #f5f7fa; font-size: 12px; line-height: 1.55; }

@@ -490,6 +490,16 @@ function Home({ userFirstName, spaces, transactions, budget, recurringExpenses, 
     .sort((a, b) => a.due.localeCompare(b.due))
     .slice(0, 3)
   const todayInPeru = getPeruToday()
+  const categoryNames = new Map(transactions.categories.map((category) => [category.id, category.name]))
+  const categoryTotals = new Map<string, bigint>()
+  for (const movement of movements) {
+    if (movement.transaction_type !== 'expense' || !movement.occurred_on.startsWith(month)) continue
+    categoryTotals.set(movement.category_id, (categoryTotals.get(movement.category_id) ?? 0n) + toCents(movement.amount))
+  }
+  const topCategories = [...categoryTotals.entries()]
+    .filter(([, amount]) => amount > 0n)
+    .sort((left, right) => left[1] === right[1] ? 0 : left[1] > right[1] ? -1 : 1)
+    .slice(0, 3)
   return <>
     <header className="page-header"><div><p className="eyebrow">RESUMEN FINANCIERO</p><h1>{userFirstName ? `Hola, ${userFirstName}` : '¡Hola'} <span>👋</span></h1></div><div className="header-selectors"><MonthSelector month={month} onChange={onMonthChange} /><SpaceSelector spaces={spaces} /><button type="button" className="ux-avatar ux-home-avatar" onClick={onOpenSettings} aria-label="Abrir perfil y espacios">{userInitials}</button></div></header>
     <AccumulatedBalancePanel accumulated={accumulated} freeMoney={freeMoney} summary={summary} month={month} currentUserId={userId} onOpenMovement={onOpenForm} onRetry={onRetryFinancialData} creditCardEnabled={creditCardEnabled} creditCardDebtCents={creditCardDebtCents} onOpenCreditCard={onOpenCreditCard} />
@@ -503,7 +513,29 @@ function Home({ userFirstName, spaces, transactions, budget, recurringExpenses, 
           <span className="ux-upcoming-arrow" aria-hidden="true">›</span>
         </button>)}</div>}
     </section>
-    <section className="home-planning"><div className="home-section-heading"><div><p className="eyebrow">PLAN DEL MES</p><h2>Planificación</h2></div><button className="text-button" onClick={onOpenPlanning}>Ver planificación</button></div><div className="home-planning-grid"><div><span>Presupuesto</span><b className={budgetProgress?.remainingCents !== undefined && budgetProgress.remainingCents < 0n ? 'negative' : ''}>{budget.isLoading || movementsLoading ? 'Cargando…' : budget.error || creditCardError ? 'No disponible' : !budgetProgress ? 'Sin configurar' : budgetProgress.remainingCents < 0n ? `${formatPen(budgetProgress.exceededCents)} excedido` : `${formatPen(budgetProgress.remainingCents)} disponible`}</b></div><div><span>Obligaciones pendientes</span><b>{freeMoney.result ? formatPen(freeMoney.result.pendingRecurringCents) : '—'}</b></div><div><span>Ahorro reservado</span><b>{freeMoney.result ? formatPen(freeMoney.result.savingsReservedCents) : '—'}</b></div></div></section>
+    <section className="ux-category-summary" aria-labelledby="ux-category-title">
+      <div className="home-section-heading"><h2 id="ux-category-title">Gastos del mes</h2><button type="button" className="text-button" onClick={onOpenMovements}>Ver movimientos</button></div>
+      {movementsLoading ? <p className="ux-upcoming-state">Cargando gastos…</p> : movementsError || creditCardError ? <p className="ux-upcoming-state">No pudimos mostrar los gastos por categoría.</p> : topCategories.length === 0 ? <p className="ux-upcoming-state">Cuando registres gastos, verás aquí tus categorías principales.</p> :
+        <div className="ux-category-card">
+          <div className="ux-category-total"><span>Gastado este mes</span><strong>{formatPen(summary.expenseCents)}</strong></div>
+          {topCategories.map(([id, amount], index) => {
+            const percentage = summary.expenseCents > 0n ? Number(amount * 100n / summary.expenseCents) : 0
+            return <div className="ux-category-row" key={id}>
+              <div><strong>{categoryNames.get(id) ?? 'Otros'}</strong><span>{formatPen(amount)} · {percentage}%</span></div>
+              <div className="ux-category-track"><span style={{ width: `${Math.min(100, Math.max(0, percentage))}%` }} className={`ux-category-color-${index}`} /></div>
+            </div>
+          })}
+        </div>}
+    </section>
+    <details className="ux-home-plan-details">
+      <summary>Ver resumen de planificación</summary>
+      <div className="ux-home-plan-details-body">
+        <div><span>Presupuesto restante</span><b>{budget.isLoading || movementsLoading ? 'Cargando…' : budget.error || creditCardError ? 'No disponible' : !budgetProgress ? 'Sin configurar' : budgetProgress.remainingCents < 0n ? `${formatPen(budgetProgress.exceededCents)} excedido` : formatPen(budgetProgress.remainingCents)}</b></div>
+        <div><span>Obligaciones pendientes</span><b>{freeMoney.result ? formatPen(freeMoney.result.pendingRecurringCents) : '—'}</b></div>
+        <div><span>Ahorro reservado</span><b>{freeMoney.result ? formatPen(freeMoney.result.savingsReservedCents) : '—'}</b></div>
+        <button type="button" className="text-button" onClick={onOpenPlanning}>Abrir Plan</button>
+      </div>
+    </details>
     <section className="section-block home-movements"><div className="home-section-heading"><div><p className="eyebrow">ACTIVIDAD DEL MES</p><h2>Movimientos recientes</h2></div><button className="text-button" onClick={onOpenMovements}>Ver todos</button></div>{creditCardError && <p className="transaction-state error" role="alert">{creditCardError} <button onClick={onRetryCreditCard}>Reintentar</button></p>}<TransactionContent movements={movements} categories={transactions.categories} isLoading={movementsLoading} error={movementsError} onRetry={onRetryMovements} userId={userId} month={month} limit={3} editable={false} onUpdate={onUpdate} onDelete={onDelete} />{notice && <p className="transaction-state success" role="status">{notice}</p>}</section>
   </>
 }

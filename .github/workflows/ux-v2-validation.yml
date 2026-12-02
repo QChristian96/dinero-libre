@@ -45,3 +45,6 @@ jobs:
 
       - name: Check generated build
         run: test -f dist/index.html
+
+      - name: Validate PWA assets and safe update policy
+        run: node scripts/check-pwa-build.mjs

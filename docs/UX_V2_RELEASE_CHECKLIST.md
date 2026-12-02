@@ -16,6 +16,17 @@ Estado: **candidato a validación**, NO se considera publicado ni completamente 
 - [x] GitHub Actions: lint, build, tests financieros automáticos en la rama.
 - [x] Versionado de nombre, importe base y vencimiento por **solo este mes** o **desde este mes** preparado en código detrás de `VITE_RECURRING_CONFIGURATION_VERSIONS_ENABLED`. Migración 015 aplicada y SQL de pagos en efectivo/TC verificado con ROLLBACK.
 
+## Auditoría de cierre — 02/12/2026
+- [x] Inspección remota sin mutación: 2 espacios personales, 1 compartido y 4 membresías; RLS habilitado en las 9 tablas auditadas.
+- [x] Prueba de permisos con ambas identidades de prueba: los espacios personales, sus presupuestos y sus movimientos no son visibles desde la otra cuenta (BEGIN/ROLLBACK).
+- [x] Corrección de presupuesto global y por categoría: validan la selección `espacio:mes`, bloquean escrituras desde estado anterior y limpian datos al cambiar período. El formulario global se reinicia al cambiar de selección.
+- [x] Revisados 29 objetos principales relacionados con migraciones 001–013: todos existen en remoto; **la equivalencia completa del esquema sigue sin demostrarse**.
+- [ ] Reconciliar historia 001–013 **solo después** de comparar el esquema completo y verificar un respaldo restaurable. No usar `db push` ni reparar el historial a ciegas.
+- [ ] Revisar advertencias de Supabase Security Advisors (función de evento `rls_auto_enable`, SECURITY DEFINER, configuración Auth) antes de publicación.
+- [ ] Ejecutar la prueba manual de presupuestos y movimientos al cambiar entre espacio personal/compartido y entre meses. Las pruebas automatizadas no sustituyen este paso.
+- [ ] Definir correcciones de compras que ya tienen abonos, preservando movimientos de efectivo.
+- [x] Informe consolidado: `docs/UX_V2_PRE_RELEASE_AUDIT.md`.
+
 ## Bloqueos para cerrar o fusionar a main
 - [x] GitHub Actions validó lint, build y tests financieros también en la evolución con 015 (run 46826266430, commit e1861cc). **Comprobar nuevamente los últimos commits documentales y del hook antes de fusionar**.
 - [ ] Probar mobile (400 × 832 y 360 × 740) y desktop. Revisar FAB, formularios, cierre de modal, navegación al cambiar de mes y espacio.

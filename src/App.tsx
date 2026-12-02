@@ -11,6 +11,7 @@ import MonthlySavingsPanel from './components/MonthlySavingsPanel'
 import AccumulatedBalancePanel from './components/AccumulatedBalancePanel'
 import ExpenseCategoryStats from './components/ExpenseCategoryStats'
 import CreditCardPanel from './components/CreditCardPanel'
+import DeferredPurchasesPanel from './components/DeferredPurchasesPanel'
 import CategoryBudgetsPanel from './components/CategoryBudgetsPanel'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import { clearSpacesSelection, useSpaces } from './hooks/useSpaces'
@@ -22,6 +23,8 @@ import { useMonthlySavings } from './hooks/useMonthlySavings'
 import { useFreeMoney } from './hooks/useFreeMoney'
 import { useAccumulatedBalance } from './hooks/useAccumulatedBalance'
 import { useCreditCard, type CreditCardConsumptionInput } from './hooks/useCreditCard'
+import { useDeferredPurchases } from './hooks/useDeferredPurchases'
+import { totalDeferredDebtCents } from './lib/deferredPurchases'
 import { useCategoryBudgets } from './hooks/useCategoryBudgets'
 import { getCreditCardPaidRecurringExpenseIds, getCreditCardRecurringPaymentDetails, calculateCreditCardPosition } from './lib/creditCard'
 import { mergeMovements, type MovementItem } from './lib/movements'
@@ -155,12 +158,15 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
   const monthlySavings = useMonthlySavings(spaces.selectedSpace?.id ?? null, selectedMonth)
   const accumulatedBalance = useAccumulatedBalance(spaces.selectedSpace?.id ?? null, selectedMonth)
   const creditCard = useCreditCard(spaces.selectedSpace?.id ?? null)
+  const deferredPurchases = useDeferredPurchases(spaces.selectedSpace?.id ?? null)
   const movements = useMemo(() => mergeMovements(
     transactions.transactions,
     creditCard.enabled ? creditCard.entries : [],
     transactions.categories,
     spaces.selectedSpace?.id ?? null,
-  ), [creditCard.enabled, creditCard.entries, spaces.selectedSpace?.id, transactions.categories, transactions.transactions])
+    deferredPurchases.purchases,
+    deferredPurchases.payments.map((payment) => payment.transaction_id),
+  ), [creditCard.enabled, creditCard.entries, deferredPurchases.purchases, deferredPurchases.payments, spaces.selectedSpace?.id, transactions.categories, transactions.transactions])
   const monthlySummary = useMemo(() => summarizeMonth(movements, selectedMonth), [movements, selectedMonth])
   const cardPaidExpenseIds = useMemo(() => {
     if (!creditCard.enabled) return []
@@ -173,19 +179,22 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
     recurringExpenses.payments,
     monthlySavings.saving?.amount ?? null,
     selectedMonth,
-    [transactions, recurringExpenses, monthlySavings, ...(creditCard.enabled ? [creditCard] : [])],
+    [transactions, recurringExpenses, monthlySavings, ...(creditCard.enabled ? [creditCard] : []), ...(deferredPurchases.enabled ? [deferredPurchases] : [])],
     recurringExpenses.validityEnabled,
     cardPaidExpenseIds,
   )
+  const deferredDebtCents = useMemo(() => deferredPurchases.enabled
+    ? totalDeferredDebtCents(deferredPurchases.purchases, deferredPurchases.payments, getMonthBounds(selectedMonth).end)
+    : 0n, [deferredPurchases.enabled, deferredPurchases.purchases, deferredPurchases.payments, selectedMonth])
   const creditCardDebtCents = useMemo(() => creditCard.enabled && creditCard.card
     ? calculateCreditCardPosition(creditCard.entries, getMonthBounds(selectedMonth).end).pendingDebtCents
     : 0n, [creditCard.card, creditCard.enabled, creditCard.entries, selectedMonth])
   const creditCardPayments = useMemo(() => creditCard.enabled
     ? getCreditCardRecurringPaymentDetails(creditCard.entries, creditCard.links)
     : [], [creditCard.enabled, creditCard.entries, creditCard.links])
-  const movementsLoading = transactions.isLoading || (creditCard.enabled && creditCard.isLoading)
+  const movementsLoading = transactions.isLoading || (creditCard.enabled && creditCard.isLoading) || (deferredPurchases.enabled && deferredPurchases.isLoading)
   const creditCardError = creditCard.enabled ? creditCard.error : null
-  const movementsError = transactions.error
+  const movementsError = transactions.error ?? (deferredPurchases.enabled ? deferredPurchases.error : null)
 
   const closeForm = () => setFormOpen(false)
   const openMovement = (type: TransactionType) => {
@@ -206,6 +215,12 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
     setTransactionNotice('Movimiento guardado correctamente.')
     return null
   }
+  const saveDeferredPurchase = async (input: Parameters<typeof deferredPurchases.createPurchase>[0]) => {
+    const error = await deferredPurchases.createPurchase(input)
+    if (error) return error
+    setTransactionNotice('Compra registrada como gasto pendiente de pago.')
+    return null
+  }
   const saveCreditCardConsumption = async (input: Omit<CreditCardConsumptionInput, 'recurring_expense_id'>) => {
     const error = await creditCard.recordConsumptions([input])
     if (error) return error
@@ -215,6 +230,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
   const refreshMovements = () => {
     transactions.refresh()
     if (creditCard.enabled) creditCard.refresh()
+    if (deferredPurchases.enabled) void deferredPurchases.refresh()
   }
   const updateTransaction = async (id: string, values: Parameters<typeof transactions.updateTransaction>[1]) => {
     const error = await transactions.updateTransaction(id, values)
@@ -253,6 +269,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
     setQuickPayExpense(null)
     setSection(nextSection)
     if (nextSection === 'inicio') {
+      if (deferredPurchases.enabled) void deferredPurchases.refresh()
       transactions.refresh()
       recurringExpenses.refresh()
       monthlySavings.refresh()
@@ -315,6 +332,8 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
           onRetryCreditCard={creditCard.refresh}
           creditCardEnabled={creditCard.enabled}
           creditCardDebtCents={creditCardDebtCents}
+          deferredDebtCents={deferredDebtCents}
+          deferredLoading={deferredPurchases.enabled && deferredPurchases.isLoading}
           onOpenCreditCard={openCreditCard}
         /> : section === 'movimientos' ? <MovementsSection
           movements={movements}
@@ -340,6 +359,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
           recurringExpenses={recurringExpenses}
           monthlySavings={monthlySavings}
           creditCard={creditCard}
+          deferredPurchases={deferredPurchases}
           creditCardPayments={creditCardPayments}
           month={selectedMonth}
           spaceName={spaces.selectedSpace?.name ?? null}
@@ -400,6 +420,8 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
         creditCardError={creditCardError}
         onClose={closeForm}
         onSubmit={saveTransaction}
+        deferredEnabled={deferredPurchases.enabled}
+        onSubmitDeferred={saveDeferredPurchase}
         onSubmitCard={saveCreditCardConsumption}
       />}
     </div>

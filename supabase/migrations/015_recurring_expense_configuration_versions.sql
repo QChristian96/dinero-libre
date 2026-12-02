@@ -136,17 +136,16 @@ create trigger before_write_recurring_configuration_version
   before insert or update or delete on public.recurring_expense_configuration_versions
   for each row execute function public.guard_recurring_configuration_version();
 
--- No permitir editar la configuración base si ya tiene historial pagado.
--- Las modificaciones nuevas deben guardarse como versiones con fecha efectiva.
+-- La base se congela después de que exista la primera versión fechada.
+-- Esto evita romper clientes antiguos mientras aún no se habilita la bandera 015.
+-- Una vez versionada, toda edición debe ir por una configuración fechada.
 create or replace function public.guard_recurring_base_configuration()
 returns trigger language plpgsql set search_path=''
 as $$
 begin
   if (new.name,new.planned_amount,new.due_day) is distinct from
      (old.name,old.planned_amount,old.due_day)
-     and (exists(select 1 from public.recurring_expense_payments p where p.recurring_expense_id=old.id)
-       or exists(select 1 from public.credit_card_recurring_expense_payments cp where cp.recurring_expense_id=old.id)
-       or exists(select 1 from public.recurring_expense_configuration_versions v where v.recurring_expense_id=old.id))
+     and exists(select 1 from public.recurring_expense_configuration_versions v where v.recurring_expense_id=old.id)
   then
     raise exception 'Use a dated version to change an obligation with payment history'
       using errcode='23514';

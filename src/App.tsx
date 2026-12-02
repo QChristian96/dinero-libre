@@ -553,15 +553,18 @@ function Home({ userFirstName, spaces, transactions, budget, recurringExpenses, 
         </button>)}</div>}
     </section>
     <section className="ux-category-summary" aria-labelledby="ux-category-title">
-      <div className="home-section-heading"><h2 id="ux-category-title">Gastos del mes</h2><button type="button" className="text-button" onClick={onOpenMovements}>Ver movimientos</button></div>
-      {movementsLoading ? <p className="ux-upcoming-state">Cargando gastos…</p> : movementsError || creditCardError ? <p className="ux-upcoming-state">No pudimos mostrar los gastos por categoría.</p> : topCategories.length === 0 ? <p className="ux-upcoming-state">Cuando registres gastos, verás aquí tus categorías principales.</p> :
+      <div className="home-section-heading"><h2 id="ux-category-title">¿En qué gastaste?</h2><button type="button" className="text-button" onClick={onOpenMovements}>Ver movimientos</button></div>
+      {movementsLoading ? <p className="ux-upcoming-state">Cargando gastos…</p> : movementsError || creditCardError ? <p className="ux-upcoming-state">No pudimos mostrar los gastos por categoría.</p> : topCategories.length === 0 ? <p className="ux-upcoming-state">Cuando registres gastos, verás aquí en qué usaste tu dinero.</p> :
         <div className="ux-category-card">
-          <div className="ux-category-total"><span>Gastado este mes</span><strong>{formatPen(summary.expenseCents)}</strong></div>
+          <div className="ux-category-total"><span>Total gastado</span><strong>{formatPen(summary.expenseCents)}</strong></div>
           {topCategories.map(([id, amount], index) => {
             const percentage = summary.expenseCents > 0n ? Number(amount * 100n / summary.expenseCents) : 0
+            const isOnlyCategory = categoryTotals.size === 1 && amount === summary.expenseCents
             return <div className="ux-category-row" key={id}>
-              <div><strong>{categoryNames.get(id) ?? 'Otros'}</strong><span>{formatPen(amount)} · {percentage}%</span></div>
-              <div className="ux-category-track"><span style={{ width: `${Math.min(100, Math.max(0, percentage))}%` }} className={`ux-category-color-${index}`} /></div>
+              <div className="ux-category-line"><strong>{categoryNames.get(id) ?? 'Otros'}</strong><b>{formatPen(amount)}</b></div>
+              {isOnlyCategory
+                ? <small className="ux-category-context">Todo tu gasto registrado este mes</small>
+                : <div className="ux-category-track" role="img" aria-label={`Parte del gasto del mes correspondiente a ${categoryNames.get(id) ?? 'Otros'}`}><span style={{ width: `${Math.min(100, Math.max(0, percentage))}%` }} className={`ux-category-color-${index}`} /></div>}
             </div>
           })}
         </div>}

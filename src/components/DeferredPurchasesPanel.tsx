@@ -75,7 +75,7 @@ function DeferredPurchasesPanel({ purchases, payments, isLoading, error, onRetry
         <p>{purchase.description || 'Compra a crédito'} · Falta pagar <strong>{formatPen(pending)}</strong></p>
         <form onSubmit={submit}>
           <label>¿Cuánto pagarás? <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} disabled={busy} required/></label>
-          <label>¿Cuándo pagaste? <input type="date" value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} disabled={busy} required/></label>
+          <label>¿Cuándo pagaste? <input type="date" value={paymentDate} min={purchase.occurred_on} max={getLocalDateValue()} onChange={(event) => setPaymentDate(event.target.value)} disabled={busy} required/></label>
           <small>El abono reduce tu efectivo y tu deuda. No se cuenta como otro gasto.</small>
           {message && <p className="form-error" role="alert">{message}</p>}
           <div className="ux-savings-actions">

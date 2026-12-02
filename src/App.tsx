@@ -27,6 +27,9 @@ import { getMonthBounds } from './lib/reconciliation'
 import { getDatePreset, getLocalDateValue, getLocalYesterdayValue, getRecentCategoryIds, parsePositiveAmount } from './lib/transactionForm'
 import { CATEGORY_BUDGETS_ENABLED } from './lib/features'
 import { MEAL_TYPE_OPTIONS, type MealType } from './lib/mealTypes'
+import { getPeruToday, getRecurringDueDate } from './lib/recurringExpenses'
+import { getRecurringApplicability } from './lib/recurringValidity'
+import { getEffectiveRecurringAmount } from './lib/recurringMonthlyAmounts'
 import './App.css'
 import './styles/ux-v2-tokens.css'
 import './styles/ux-v2-shell.css'
@@ -274,6 +277,8 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
           spaces={spaces}
           transactions={transactions}
           budget={budget}
+          recurringExpenses={recurringExpenses}
+          paidRecurringCardIds={cardPaidExpenseIds}
           summary={monthlySummary}
           freeMoney={freeMoney}
           accumulated={accumulatedBalance}
@@ -287,6 +292,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
           onOpenSettings={() => navigate('configuracion')}
           userInitials={getInitials(userDisplayName)}
           onOpenPlanning={() => navigate('planificacion')}
+          onOpenObligations={() => { setPlanningTab('obligaciones'); navigate('planificacion') }}
           onOpenMovements={() => navigate('movimientos')}
           onRetryFinancialData={() => { transactions.refresh(); recurringExpenses.refresh(); monthlySavings.refresh(); accumulatedBalance.refresh(); if (creditCard.enabled) creditCard.refresh() }}
           movements={movements}
@@ -469,11 +475,32 @@ function NavButton({ item, active, onClick }: { item: { id: Section; label: stri
   return <button className={`nav-button ${active ? 'active' : ''}`} onClick={onClick}><Icon name={item.icon} /><span>{item.label}</span></button>
 }
 
-function Home({ userFirstName, spaces, transactions, budget, summary, freeMoney, accumulated, userId, month, onMonthChange, notice, onUpdate, onDelete, onOpenForm, onOpenSettings, userInitials, onOpenPlanning, onOpenMovements, onRetryFinancialData, movements, movementsLoading, movementsError, onRetryMovements, creditCardError, onRetryCreditCard, creditCardEnabled, creditCardDebtCents, onOpenCreditCard }: { userFirstName: string | null; spaces: ReturnType<typeof useSpaces>; transactions: ReturnType<typeof useTransactions>; budget: ReturnType<typeof useBudget>; summary: ReturnType<typeof summarizeMonth>; freeMoney: ReturnType<typeof useFreeMoney>; accumulated: ReturnType<typeof useAccumulatedBalance>; userId: string; month: string; onMonthChange: (month: string) => void; notice: string | null; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction']; onOpenForm: () => void; onOpenSettings: () => void; userInitials: string; onOpenPlanning: () => void; onOpenMovements: () => void; onRetryFinancialData: () => void; movements: MovementItem[]; movementsLoading: boolean; movementsError: string | null; onRetryMovements: () => void; creditCardError: string | null; onRetryCreditCard: () => void; creditCardEnabled: boolean; creditCardDebtCents: bigint; onOpenCreditCard: () => void }) {
+function Home({ userFirstName, spaces, transactions, budget, recurringExpenses, paidRecurringCardIds, summary, freeMoney, accumulated, userId, month, onMonthChange, notice, onUpdate, onDelete, onOpenForm, onOpenSettings, userInitials, onOpenPlanning, onOpenObligations, onOpenMovements, onRetryFinancialData, movements, movementsLoading, movementsError, onRetryMovements, creditCardError, onRetryCreditCard, creditCardEnabled, creditCardDebtCents, onOpenCreditCard }: { userFirstName: string | null; spaces: ReturnType<typeof useSpaces>; transactions: ReturnType<typeof useTransactions>; budget: ReturnType<typeof useBudget>; recurringExpenses: ReturnType<typeof useRecurringExpenses>; paidRecurringCardIds: string[]; summary: ReturnType<typeof summarizeMonth>; freeMoney: ReturnType<typeof useFreeMoney>; accumulated: ReturnType<typeof useAccumulatedBalance>; userId: string; month: string; onMonthChange: (month: string) => void; notice: string | null; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction']; onOpenForm: () => void; onOpenSettings: () => void; userInitials: string; onOpenPlanning: () => void; onOpenObligations: () => void; onOpenMovements: () => void; onRetryFinancialData: () => void; movements: MovementItem[]; movementsLoading: boolean; movementsError: string | null; onRetryMovements: () => void; creditCardError: string | null; onRetryCreditCard: () => void; creditCardEnabled: boolean; creditCardDebtCents: bigint; onOpenCreditCard: () => void }) {
   const budgetProgress = budget.budget ? calculateBudgetProgress(budget.budget.amount, summary.expenseCents) : null
+  const [year, monthNumber] = month.split('-').map(Number)
+  const paidIds = new Set([
+    ...recurringExpenses.payments.filter((p) => p.year === year && p.month === monthNumber).map((p) => p.recurring_expense_id),
+    ...paidRecurringCardIds,
+  ])
+  const pending = recurringExpenses.expenses
+    .filter((obligation) => obligation.is_active && !paidIds.has(obligation.id) && (!recurringExpenses.validityEnabled || getRecurringApplicability(obligation.starts_on, month) !== 'not_started'))
+    .map((obligation) => ({ ...obligation, due: getRecurringDueDate(year, monthNumber, obligation.due_day) }))
+    .sort((a, b) => a.due.localeCompare(b.due))
+    .slice(0, 3)
+  const todayInPeru = getPeruToday()
   return <>
     <header className="page-header"><div><p className="eyebrow">RESUMEN FINANCIERO</p><h1>{userFirstName ? `Hola, ${userFirstName}` : '¡Hola'} <span>👋</span></h1></div><div className="header-selectors"><MonthSelector month={month} onChange={onMonthChange} /><SpaceSelector spaces={spaces} /><button type="button" className="ux-avatar ux-home-avatar" onClick={onOpenSettings} aria-label="Abrir perfil y espacios">{userInitials}</button></div></header>
     <AccumulatedBalancePanel accumulated={accumulated} freeMoney={freeMoney} summary={summary} month={month} currentUserId={userId} onOpenMovement={onOpenForm} onRetry={onRetryFinancialData} creditCardEnabled={creditCardEnabled} creditCardDebtCents={creditCardDebtCents} onOpenCreditCard={onOpenCreditCard} />
+    <section className="ux-upcoming" aria-labelledby="ux-upcoming-title">
+      <div className="home-section-heading"><h2 id="ux-upcoming-title">Próximos pagos</h2><button type="button" className="text-button" onClick={onOpenObligations}>Ver todos</button></div>
+      {recurringExpenses.isLoading ? <p className="ux-upcoming-state">Cargando obligaciones…</p> : recurringExpenses.error ? <p className="ux-upcoming-state" role="alert">No se pudieron consultar los pagos pendientes.</p> : pending.length === 0 ? <p className="ux-upcoming-state">No tienes obligaciones pendientes para este mes.</p> :
+        <div className="ux-upcoming-list">{pending.map((obligation) => <button key={obligation.id} type="button" className="ux-upcoming-item" onClick={onOpenObligations}>
+          <span className="ux-upcoming-symbol" aria-hidden="true">📅</span>
+          <span className="ux-upcoming-text"><strong>{obligation.name}</strong><small>{obligation.due < todayInPeru ? 'Venció' : 'Vence'} {new Date(`${obligation.due}T12:00:00`).toLocaleDateString('es-PE', { day: 'numeric', month: 'short' })}</small></span>
+          <strong className="ux-upcoming-money">{formatPen(toCents(getEffectiveRecurringAmount(obligation)))}</strong>
+          <span className="ux-upcoming-arrow" aria-hidden="true">›</span>
+        </button>)}</div>}
+    </section>
     <section className="home-planning"><div className="home-section-heading"><div><p className="eyebrow">PLAN DEL MES</p><h2>Planificación</h2></div><button className="text-button" onClick={onOpenPlanning}>Ver planificación</button></div><div className="home-planning-grid"><div><span>Presupuesto</span><b className={budgetProgress?.remainingCents !== undefined && budgetProgress.remainingCents < 0n ? 'negative' : ''}>{budget.isLoading || movementsLoading ? 'Cargando…' : budget.error || creditCardError ? 'No disponible' : !budgetProgress ? 'Sin configurar' : budgetProgress.remainingCents < 0n ? `${formatPen(budgetProgress.exceededCents)} excedido` : `${formatPen(budgetProgress.remainingCents)} disponible`}</b></div><div><span>Obligaciones pendientes</span><b>{freeMoney.result ? formatPen(freeMoney.result.pendingRecurringCents) : '—'}</b></div><div><span>Ahorro reservado</span><b>{freeMoney.result ? formatPen(freeMoney.result.savingsReservedCents) : '—'}</b></div></div></section>
     <section className="section-block home-movements"><div className="home-section-heading"><div><p className="eyebrow">ACTIVIDAD DEL MES</p><h2>Movimientos recientes</h2></div><button className="text-button" onClick={onOpenMovements}>Ver todos</button></div>{creditCardError && <p className="transaction-state error" role="alert">{creditCardError} <button onClick={onRetryCreditCard}>Reintentar</button></p>}<TransactionContent movements={movements} categories={transactions.categories} isLoading={movementsLoading} error={movementsError} onRetry={onRetryMovements} userId={userId} month={month} limit={3} editable={false} onUpdate={onUpdate} onDelete={onDelete} />{notice && <p className="transaction-state success" role="status">{notice}</p>}</section>
   </>

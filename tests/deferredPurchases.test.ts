@@ -79,3 +79,20 @@ test('la compra de otro período afecta su mes, no se traslada al mes del abono'
   assert.equal(summarizeMonth(merged, '2026-12').expenseCents, 20_000n)
   assert.equal(summarizeMonth(merged, '2027-01').expenseCents, 0n)
 })
+
+test('una compra anulada no genera deuda ni aparece en estadísticas', () => {
+  const cancelled = { ...purchase, status: 'cancelled' as const }
+  assert.equal(getDeferredRemainingCents(cancelled, [], '2026-12-31'), 0n)
+  assert.equal(totalDeferredDebtCents([cancelled], [], '2026-12-31'), 0n)
+  assert.deepEqual(toDeferredSpending([cancelled], 'space-a'), [])
+  const merged = mergeMovements([], [], [{ id: 'compras', name: 'Compras', transaction_type: 'expense' }], 'space-a', [cancelled])
+  assert.equal(summarizeMonth(merged, '2026-12').expenseCents, 0n)
+})
+
+test('la corrección sin abonos actualiza el gasto y la deuda una sola vez', () => {
+  const corrected = { ...purchase, amount: '150.00', category_id: 'servicios' }
+  assert.equal(getDeferredRemainingCents(corrected, [], '2026-12-31'), 15_000n)
+  const merged = mergeMovements([], [], [{ id: 'servicios', name: 'Servicios', transaction_type: 'expense' }], 'space-a', [corrected])
+  assert.equal(summarizeMonth(merged, '2026-12').expenseCents, 15_000n)
+  assert.equal(merged[0].category_id, 'servicios')
+})

@@ -421,3 +421,28 @@
 @media (prefers-reduced-motion: reduce) {
   .ux-v2 .ux-category-track > span { transition: none; }
 }
+
+/* Obligaciones: cuatro filtros legibles en móvil y aviso no bloqueante de duplicados. */
+.ux-v2 .recurring-filters {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  border-color: var(--ux-border);
+  background: #ecf0f8;
+}
+.ux-v2 .recurring-filters button {
+  min-width: 0;
+  padding: 7px 3px;
+  color: #64728a;
+  font-size: 10px;
+}
+.ux-v2 .recurring-filters button.active { color: #1d3856; }
+.ux-v2 .ux-duplicate-note {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #f1d29e;
+  border-radius: 11px;
+  background: #fff9ec;
+  color: #805920;
+  font-size: 12px;
+  line-height: 1.5;
+}

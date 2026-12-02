@@ -134,15 +134,22 @@ export function useRecurringExpenses(spaceId: string | null, monthValue: string)
     if (!RECURRING_CONFIGURATION_VERSIONS_ENABLED) return 'Los cambios por mes aún no están habilitados.'
     if (!supabase || !spaceId) return 'No pudimos guardar el cambio.'
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(effectiveMonth)) return 'Selecciona un mes válido.'
-    const { error } = await supabase.from('recurring_expense_configuration_versions').upsert({
-      recurring_expense_id: id,
-      effective_month: `${effectiveMonth}-01`,
-      scope,
-      name: input.name,
-      planned_amount: input.planned_amount,
-      due_day: input.due_day,
-    }, { onConflict: 'recurring_expense_id,effective_month,scope' })
+    const table = supabase.from('recurring_expense_configuration_versions')
+    const { data: existing, error: lookupError } = await table
+      .select('id')
+      .eq('recurring_expense_id', id)
+      .eq('effective_month', `${effectiveMonth}-01`)
+      .eq('scope', scope)
+      .maybeSingle()
+    if (lookupError) return 'No pudimos verificar la configuración vigente.'
+    // No usar UPSERT: ON CONFLICT podría reescribir created_by/created_at
+    // al editar una versión existente desde otro miembro del espacio.
+    const values = { name: input.name, planned_amount: input.planned_amount, due_day: input.due_day }
+    const { error } = existing
+      ? await table.update(values).eq('id', existing.id)
+      : await table.insert({ recurring_expense_id: id, effective_month: `${effectiveMonth}-01`, scope, ...values })
     if (error) {
+      if (error.code === '23505') { refresh(); return 'Otra persona guardó una configuración para este mes. Actualiza y revísala antes de continuar.' }
       if (/paid periods/i.test(error.message)) return 'Este cambio afectaría meses que ya tienen pagos. Elige un mes posterior.'
       return 'No pudimos guardar el cambio. Verifica los permisos y vuelve a intentarlo.'
     }

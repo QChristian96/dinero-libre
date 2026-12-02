@@ -71,8 +71,8 @@ export default function QuickRecurringPayment({
   const idempotencyKeyRef = useRef(crypto.randomUUID())
   const didSucceedRef = useRef(false)
   const paid = isAlreadyPaid || saved
-  const notStarted = validityEnabled && getRecurringApplicability(obligation.starts_on, month) === 'not_started'
-  const canPay = obligation.is_active && !paid && !notStarted && expenseCategories.length > 0
+  const outsideWindow = validityEnabled && ['not_started', 'ended'].includes(getRecurringApplicability(obligation.starts_on, month, obligation.ends_on))
+  const canPay = obligation.is_active && !paid && !outsideWindow && expenseCategories.length > 0
   const lastDay = new Date(year, monthNumber, 0).getDate()
   const maxDate = `${month}-${String(lastDay).padStart(2, '0')}`
 
@@ -176,7 +176,7 @@ export default function QuickRecurringPayment({
           </select></label>
         </div>}
         <p className="ux-payment-note">Al confirmar, se registrará un gasto real y quedará vinculado a esta obligación. Medio de pago: efectivo o débito.</p>
-        {(paid || notStarted || !obligation.is_active) && <p className="ux-payment-message" role="status">{paid ? 'Esta obligación ya está pagada en el período seleccionado.' : notStarted ? 'Esta obligación todavía no inicia en este mes.' : 'Esta obligación está inactiva.'}</p>}
+        {(paid || outsideWindow || !obligation.is_active) && <p className="ux-payment-message" role="status">{paid ? 'Esta obligación ya está pagada en el período seleccionado.' : outsideWindow ? 'Esta obligación no corresponde al mes seleccionado.' : 'Esta obligación está inactiva.'}</p>}
         {error && <p className="ux-payment-error" role="alert">{error}</p>}
         {!saved && <button className="ux-payment-confirm" type="submit" disabled={isWorking || !canPay}>{isWorking ? 'Registrando…' : 'Sí, ya pagué'}</button>}
         {saved && error && <button className="ux-payment-confirm" type="submit" disabled={isWorking}>{isWorking ? 'Actualizando…' : 'Actualizar datos'}</button>}

@@ -21,7 +21,7 @@ export type FinancialTransaction = {
   created_at: string
   categories: { name: string } | null
   meal_type?: MealType | null
-  source?: 'transaction' | 'credit_card'
+  source?: 'transaction' | 'credit_card' | 'deferred'
   creditCardEntryType?: 'consumption' | 'correction'
 }
 

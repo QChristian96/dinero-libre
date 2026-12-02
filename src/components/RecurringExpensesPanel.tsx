@@ -28,6 +28,7 @@ type ExpenseInput = {
   is_active: boolean
   amount_mode: AmountMode
   starts_on: string | null
+  ends_on?: string | null
 }
 
 type RecurringExpensesPanelProps = {
@@ -38,6 +39,7 @@ type RecurringExpensesPanelProps = {
   month: string
   spaceName?: string | null
   validityEnabled?: boolean
+  endMonthEnabled?: boolean
   monthlyAmountsEnabled?: boolean
   isLoading: boolean
   error: string | null
@@ -107,6 +109,7 @@ function RecurringExpensesPanel({
   month,
   spaceName = null,
   validityEnabled = false,
+  endMonthEnabled = false,
   monthlyAmountsEnabled = false,
   isLoading,
   error,
@@ -180,14 +183,14 @@ function RecurringExpensesPanel({
     const dueDate = getRecurringDueDate(year, monthNumber, expense.due_day)
     const isPaid = Boolean(payment || cardPayment)
     const status = getRecurringStatus(expense.is_active, isPaid, dueDate)
-    const applicability = validityEnabled ? getRecurringApplicability(expense.starts_on, month) : 'applies'
+    const applicability = validityEnabled ? getRecurringApplicability(expense.starts_on, month, expense.ends_on) : 'applies'
     const startMonth = startDateToMonth(expense.starts_on)
-    const statusLabel = !expense.is_active ? 'inactivo' : cardPayment ? 'pagado TC' : isPaid ? 'pagado' : applicability === 'not_started' ? 'aún no inicia' : status
-    const statusClass = !expense.is_active ? 'inactivo' : isPaid ? 'pagado' : applicability === 'not_started' ? 'programada' : status
+    const statusLabel = !expense.is_active ? 'inactivo' : cardPayment ? 'pagado TC' : isPaid ? 'pagado' : applicability === 'not_started' ? 'aún no inicia' : applicability === 'ended' ? 'finalizada' : status
+    const statusClass = !expense.is_active ? 'inactivo' : isPaid ? 'pagado' : applicability === 'not_started' ? 'programada' : applicability === 'ended' ? 'inactivo' : status
     return { expense, payment, cardPayment, paidCents, plannedCents, referenceCents, hasMonthlyAmount, dueDate, status, applicability, startMonth, statusLabel, statusClass }
   })
   const visibleExpenseRows = expenseRows
-    .filter(({ expense, payment, cardPayment, applicability }) => filter === 'archived' ? !expense.is_active : expense.is_active && (filter === 'all' || (filter === 'paid' ? Boolean(payment || cardPayment) : !payment && !cardPayment && applicability !== 'not_started')))
+    .filter(({ expense, payment, cardPayment, applicability }) => filter === 'archived' ? !expense.is_active : expense.is_active && (filter === 'all' || (filter === 'paid' ? Boolean(payment || cardPayment) : !payment && !cardPayment && applicability !== 'not_started' && applicability !== 'ended')))
     .sort((left, right) => {
       const rank = (row: typeof left) => {
         if (!row.expense.is_active) return 5
@@ -199,7 +202,7 @@ function RecurringExpensesPanel({
       return rank(left) - rank(right) || left.dueDate.localeCompare(right.dueDate) || left.expense.name.localeCompare(right.expense.name, 'es')
     })
   const hasUnknownStarts = validityEnabled && expenseRows.some(({ applicability }) => applicability === 'unknown')
-  const hasSelectableVisibleExpenses = visibleExpenseRows.some(({ expense, payment, cardPayment, applicability }) => expense.is_active && !payment && !cardPayment && applicability !== 'not_started')
+  const hasSelectableVisibleExpenses = visibleExpenseRows.some(({ expense, payment, cardPayment, applicability }) => expense.is_active && !payment && !cardPayment && applicability !== 'not_started' && applicability !== 'ended')
 
   useEffect(() => {
     if (selectedExpenseIds.length === 0 || !isActiveView) return
@@ -239,7 +242,7 @@ function RecurringExpensesPanel({
 
   const toggleExpense = (expense: RecurringExpense) => {
     if (isBusy) return
-    if (validityEnabled && getRecurringApplicability(expense.starts_on, month) === 'not_started') return
+    if (validityEnabled && getRecurringApplicability(expense.starts_on, month, expense.ends_on) === 'not_started') return
     setReviewError(null)
     if (selectedExpenseIds.includes(expense.id)) {
       const remaining = selectedExpenseIds.filter((id) => id !== expense.id)
@@ -307,7 +310,7 @@ function RecurringExpensesPanel({
     const cardPayload: CreditCardConsumptionInput[] = []
 
     for (const expense of selectedExpenses) {
-      if (validityEnabled && getRecurringApplicability(expense.starts_on, month) === 'not_started') {
+      if (validityEnabled && getRecurringApplicability(expense.starts_on, month, expense.ends_on) === 'not_started') {
         setReviewError(`${expense.name} todavía no inicia en este mes. Revisa su mes de inicio.`)
         return
       }
@@ -421,6 +424,7 @@ function RecurringExpensesPanel({
       {showCreate && (
         <RecurringForm
           title="Nueva obligación"
+          endMonthEnabled={endMonthEnabled}
           existingExpenses={expenses}
           validityEnabled={validityEnabled}
           spaceName={spaceName}
@@ -437,6 +441,7 @@ function RecurringExpensesPanel({
       {editing && (
         <RecurringForm
           title="Editar obligación"
+          endMonthEnabled={endMonthEnabled}
           initial={editing}
           existingExpenses={expenses}
           validityEnabled={validityEnabled}
@@ -482,7 +487,7 @@ function RecurringExpensesPanel({
       ) : (
         <div className="recurring-list">
           {visibleExpenseRows.map(({ expense, payment, cardPayment, paidCents, plannedCents, referenceCents, hasMonthlyAmount, dueDate, applicability, startMonth, statusLabel, statusClass }) => {
-            const canPay = expense.is_active && !payment && !cardPayment && applicability !== 'not_started'
+            const canPay = expense.is_active && !payment && !cardPayment && applicability !== 'not_started' && applicability !== 'ended'
             const isSelected = selectedExpenseIds.includes(expense.id)
 
             return (
@@ -742,6 +747,7 @@ function RecurringForm({
   title,
   initial,
   existingExpenses,
+  endMonthEnabled,
   validityEnabled,
   spaceName,
   currentMonth,
@@ -752,6 +758,7 @@ function RecurringForm({
   title: string
   initial?: RecurringExpense
   existingExpenses: RecurringExpense[]
+  endMonthEnabled: boolean
   validityEnabled: boolean
   spaceName: string | null
   currentMonth: string
@@ -763,6 +770,7 @@ function RecurringForm({
   const [amount, setAmount] = useState(initial ? String(initial.planned_amount) : '')
   const [day, setDay] = useState(initial ? String(initial.due_day) : '')
   const [amountMode, setAmountMode] = useState<AmountMode>(initial?.amount_mode ?? 'fixed')
+  const [oneMonthOnly, setOneMonthOnly] = useState(false)
   const [startMonth, setStartMonth] = useState(initial ? startDateToMonth(initial.starts_on) ?? '' : currentMonth)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -818,6 +826,7 @@ function RecurringForm({
         is_active: initial?.is_active ?? true,
         amount_mode: amountMode,
         starts_on: validityEnabled && startMonth ? monthToStartDate(startMonth) : null,
+        ends_on: initial?.ends_on ?? (endMonthEnabled && oneMonthOnly && startMonth ? monthToStartDate(startMonth) : null),
       })
       if (result) setError(result)
     } catch {
@@ -854,6 +863,7 @@ function RecurringForm({
         </label>
       </div>
 
+      {!initial && endMonthEnabled && <div className="ux-repeat-options" role="group" aria-label="Frecuencia de obligación"><button type="button" className={!oneMonthOnly ? 'active' : ''} aria-pressed={!oneMonthOnly} disabled={isSaving} onClick={() => setOneMonthOnly(false)}>Cada mes</button><button type="button" className={oneMonthOnly ? 'active' : ''} aria-pressed={oneMonthOnly} disabled={isSaving} onClick={() => setOneMonthOnly(true)}>Solo este mes</button></div>}
       <fieldset className="recurring-amount-mode">
         <legend>Tipo de importe</legend>
         <div className="recurring-amount-toggle">

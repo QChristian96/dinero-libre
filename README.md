@@ -158,6 +158,32 @@ la configuración base (no se inventan versiones para meses antiguos). **La
 bandera todavía no se habilitó en ningún despliegue**; verificar primero las
 pruebas manuales del flujo desde Plan.
 
+### Comprar ahora y pagar después (migración 016)
+
+La versión 2.0 incorpora la experiencia simplificada **«¿Cómo pagaste?»**:
+- **Con mi dinero:** movimiento habitual y salida de efectivo inmediata.
+- **Lo pagaré después:** registra una compra con categoría e importe, y crea deuda
+  sin reducir el saldo real de efectivo hasta que se abone.
+- **Abonar:** se abre desde **Plan → Obligaciones → Compras pendientes**.
+  Acepta pagos parciales y completos; cada abono reduce efectivo y deuda,
+  pero no crea un segundo gasto estadístico.
+
+La migración `supabase/migrations/016_deferred_purchases.sql` ya fue aplicada y
+probada en el proyecto remoto autorizado `dinero-libre`, versión
+`20261202080322`; las pruebas SQL `supabase/tests/016_deferred_purchases_security.sql`
+terminan con `ROLLBACK`. La funcionalidad está **oculta por defecto**:
+antes de validarla manualmente en entorno local, configurar:
+
+```env
+VITE_DEFERRED_PURCHASES_ENABLED=true
+```
+
+No habilitar esa bandera en un despliegue público hasta superar los casos de
+compra, abono parcial, abono total, saldo disponible e historial mensual. Las
+compras pendientes no se pueden editar ni eliminar todavía; se debe definir un
+flujo de corrección auditado antes de usar datos reales. El módulo avanzado de
+tarjeta de crédito y sus tablas permanecen intactos y desactivados.
+
 La migración `supabase/migrations/012_credit_card_mvp.sql` prepara el modelo y
 las operaciones seguras del MVP de tarjeta de crédito. La interfaz permanece
 desactivada por defecto y se habilita solo con:

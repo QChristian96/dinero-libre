@@ -343,8 +343,8 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
 
       <nav className="bottom-nav" aria-label="Navegación móvil">
         {mobileNavItems.map((item) => <NavButton key={item.id} item={item} active={section === item.id} onClick={() => navigate(item.id)} />)}
-        {!formOpen && !quickObligationOpen && section !== 'configuracion' && <button type="button" className="floating-add" onClick={() => setQuickMenuOpen(true)} aria-label="Abrir registro rápido" aria-haspopup="dialog"><Icon name="plus" size={25} /></button>}
       </nav>
+      {!formOpen && !quickObligationOpen && section !== 'configuracion' && <button type="button" className="floating-add" onClick={() => setQuickMenuOpen(true)} aria-label="Abrir registro rápido" aria-haspopup="dialog"><Icon name="plus" size={25} /></button>}
       {quickMenuOpen && <QuickActionMenu
         onClose={() => setQuickMenuOpen(false)}
         onExpense={() => openMovement('expense')}

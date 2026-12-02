@@ -139,6 +139,25 @@ ficticios de la prueba. El despliegue público y el archivo local `.env.local`
 existen como esquema, pero no aparecen en el historial administrado del
 proyecto; no ejecutar automáticamente `db push` hasta conciliar esa diferencia.
 
+La edición histórica de nombre, importe previsto y día de vencimiento ya cuenta
+con la migración `supabase/migrations/015_recurring_expense_configuration_versions.sql`,
+aplicada y comprobada en el Supabase remoto conectado (`20261202063923`).
+El flujo añade versiones **Solo este mes** y **Desde este mes**, sin modificar
+movimientos reales anteriores. Las RPC de pagos en efectivo y TC validan el
+importe fijo vigente en el período, y RLS protege los espacios compartidos.
+Para mostrar esta opción en la interfaz local, además de las banderas 010/014,
+configurar:
+
+```env
+VITE_RECURRING_CONFIGURATION_VERSIONS_ENABLED=true
+```
+
+Si la bandera no está activa, se mantiene la edición anterior, y la nueva tabla
+no se consulta. Los valores anteriores al primer cambio fechado permanecen en
+la configuración base (no se inventan versiones para meses antiguos). **La
+bandera todavía no se habilitó en ningún despliegue**; verificar primero las
+pruebas manuales del flujo desde Plan.
+
 La migración `supabase/migrations/012_credit_card_mvp.sql` prepara el modelo y
 las operaciones seguras del MVP de tarjeta de crédito. La interfaz permanece
 desactivada por defecto y se habilita solo con:

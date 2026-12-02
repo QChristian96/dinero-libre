@@ -242,7 +242,7 @@ function RecurringExpensesPanel({
 
   const toggleExpense = (expense: RecurringExpense) => {
     if (isBusy) return
-    if (validityEnabled && getRecurringApplicability(expense.starts_on, month, expense.ends_on) === 'not_started') return
+    if (validityEnabled && ['not_started', 'ended'].includes(getRecurringApplicability(expense.starts_on, month, expense.ends_on))) return
     setReviewError(null)
     if (selectedExpenseIds.includes(expense.id)) {
       const remaining = selectedExpenseIds.filter((id) => id !== expense.id)
@@ -310,7 +310,7 @@ function RecurringExpensesPanel({
     const cardPayload: CreditCardConsumptionInput[] = []
 
     for (const expense of selectedExpenses) {
-      if (validityEnabled && getRecurringApplicability(expense.starts_on, month, expense.ends_on) === 'not_started') {
+      if (validityEnabled && ['not_started', 'ended'].includes(getRecurringApplicability(expense.starts_on, month, expense.ends_on))) {
         setReviewError(`${expense.name} todavía no inicia en este mes. Revisa su mes de inicio.`)
         return
       }

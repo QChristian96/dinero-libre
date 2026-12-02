@@ -1,0 +1,139 @@
+/* Dinero Libre 2.0 — primer incremento visual.
+   Overrides de presentación sobre los componentes React existentes.
+   Mantener toda la lógica financiera, hooks y RLS sin cambios. */
+.ux-v2.app-shell {
+  background: var(--ux-bg);
+  color: var(--ux-text);
+}
+.ux-v2 .main-content {
+  max-width: 700px;
+}
+.ux-v2 .page-header h1,
+.ux-v2 .section-heading h1 {
+  color: var(--ux-text);
+  letter-spacing: -0.045em;
+}
+.ux-v2 .eyebrow {
+  color: var(--ux-muted);
+}
+.ux-v2 .home-planning,
+.ux-v2 .home-movements,
+.ux-v2 .recurring-panel,
+.ux-v2 .planning-page {
+  color: var(--ux-text);
+}
+.ux-v2 .home-planning-grid > div,
+.ux-v2 .home-financial-card,
+.ux-v2 .accumulated-card,
+.ux-v2 .recurring-card,
+.ux-v2 .spaces-card,
+.ux-v2 .transactions,
+.ux-v2 .budget-card {
+  border-radius: var(--ux-radius-card);
+  border-color: var(--ux-border);
+  box-shadow: var(--ux-shadow);
+}
+.ux-v2 .home-financial-card,
+.ux-v2 .accumulated-card {
+  background: linear-gradient(145deg, #263e58, #102136);
+}
+.ux-v2 .text-button,
+.ux-v2 .nav-button.active {
+  color: #315f88;
+}
+.ux-v2 .planning-tabs,
+.ux-v2 .movement-view-tabs {
+  border-color: var(--ux-border);
+  border-radius: 13px;
+  background: #ecf0f8;
+}
+.ux-v2 .ux-avatar {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border: 0;
+  border-radius: 50%;
+  color: white;
+  background: linear-gradient(140deg,#67708e,#9491bd);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ux-v2 .ux-mobile-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  font-size: 12px;
+  font-weight: 850;
+  color: var(--ux-navy);
+}
+.ux-v2 .ux-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 12px;
+  padding: 9px 0;
+  background: none;
+  border: 0;
+  color: #315f88;
+  font-size: 12px;
+  font-weight: 750;
+}
+.ux-v2 .bottom-nav {
+  height: calc(73px + env(safe-area-inset-bottom));
+  padding: 5px 8px calc(8px + env(safe-area-inset-bottom));
+  border-color: var(--ux-border);
+  background: rgba(255,255,255,.96);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 -4px 22px rgba(36,54,93,.04);
+}
+.ux-v2 .bottom-nav .nav-button {
+  color: #838ba1;
+  font-size: 10px;
+  min-height: 47px;
+}
+.ux-v2 .bottom-nav .nav-button.active {
+  color: #1d3856;
+}
+.ux-v2 .floating-add {
+  right: auto;
+  left: 50%;
+  bottom: calc(58px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: 51px;
+  height: 51px;
+  color: #fff;
+  background: linear-gradient(140deg,#2e4b68,#0f2035);
+  box-shadow: 0 8px 20px rgba(24,47,76,.27);
+  transition: transform .18s var(--ux-ease);
+}
+.ux-v2 .floating-add:active {
+  transform: translateX(-50%) scale(.94);
+}
+.ux-v2 .main-content {
+  padding-bottom: calc(128px + env(safe-area-inset-bottom));
+}
+@media (min-width: 800px) {
+  .ux-v2 .ux-mobile-topbar,
+  .ux-v2 .ux-home-avatar {
+    display: none;
+  }
+  .ux-v2 .main-content {
+    max-width: 900px;
+  }
+  .ux-v2 .floating-add {
+    display: none;
+  }
+}
+@media (max-width: 540px) {
+  .ux-v2 .header-selectors {
+    grid-template-columns: minmax(85px,.8fr) minmax(0,1.2fr) 38px;
+    gap: 7px;
+  }
+  .ux-v2 .header-selectors .ux-home-avatar {
+    justify-self: end;
+  }
+}

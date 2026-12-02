@@ -195,7 +195,7 @@ function RecurringExpensesPanel({
     return { expense, payment, cardPayment, paidCents, plannedCents, referenceCents, hasMonthlyAmount, dueDate, status, applicability, startMonth, statusLabel, statusClass }
   })
   const visibleExpenseRows = expenseRows
-    .filter(({ expense, payment, cardPayment, applicability }) => filter === 'archived' ? !expense.is_active : filter === 'paid' ? Boolean(payment || cardPayment) : filter === 'all' ? ((expense.is_active && applicability !== 'ended') || Boolean(payment || cardPayment)) : expense.is_active && !payment && !cardPayment && applicability !== 'not_started' && applicability !== 'ended')
+    .filter(({ expense, payment, cardPayment, applicability }) => filter === 'archived' ? (!expense.is_active || applicability === 'ended') : filter === 'paid' ? Boolean(payment || cardPayment) : filter === 'all' ? ((expense.is_active && applicability !== 'ended') || Boolean(payment || cardPayment)) : expense.is_active && !payment && !cardPayment && applicability !== 'not_started' && applicability !== 'ended')
     .sort((left, right) => {
       const rank = (row: typeof left) => {
         if (!row.expense.is_active) return 5
@@ -477,7 +477,7 @@ function RecurringExpensesPanel({
         <button type="button" className={filter === 'pending' ? 'active' : ''} aria-pressed={filter === 'pending'} onClick={() => setFilter('pending')}>Pendientes</button>
         <button type="button" className={filter === 'paid' ? 'active' : ''} aria-pressed={filter === 'paid'} onClick={() => setFilter('paid')}>Pagadas</button>
         <button type="button" className={filter === 'all' ? 'active' : ''} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>Todas</button>
-        {expenses.some((expense) => !expense.is_active) && <button type="button" className={filter === 'archived' ? 'active' : ''} aria-pressed={filter === 'archived'} onClick={() => setFilter('archived')}>Archivadas</button>}
+        {expenseRows.some(({ expense, applicability }) => !expense.is_active || applicability === 'ended') && <button type="button" className={filter === 'archived' ? 'active' : ''} aria-pressed={filter === 'archived'} onClick={() => setFilter('archived')}>Archivadas</button>}
       </div>}
 
       {showBatch && (hasSelectableVisibleExpenses || hasUnknownStarts) && <div className="recurring-guidance">
@@ -536,13 +536,15 @@ function RecurringExpensesPanel({
                   {monthlyAmountsEnabled && expense.amount_mode === 'variable' && !payment && !cardPayment && (
                     <button className="text-button" disabled={isBusy} onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setMonthlyAmountValue(String(getEffectiveRecurringAmount(expense))); setMonthlyAmountEditingId(expense.id) }}>Importe de {formatStartMonth(month)}</button>
                   )}
-                  <button
+                  {(!endMonthEnabled || !expense.is_active || !expense.ends_on) && <button
                     className="text-button"
                     disabled={isBusy}
                     onClick={(event) => {
                       event.currentTarget.closest('details')?.removeAttribute('open')
                       void (async () => {
-                      const nextActive = !expense.is_active
+                      const canEndFromNextMonth = endMonthEnabled && expense.is_active && (!expense.starts_on || expense.starts_on <= `${getLocalMonthValue()}-01`)
+                      const nextActive = canEndFromNextMonth ? true : !expense.is_active
+                      const nextEnd = canEndFromNextMonth ? `${getLocalMonthValue()}-01` : expense.ends_on
                       const error = await run(() => onUpdate(expense.id, {
                         name: expense.name,
                         planned_amount: Number(expense.planned_amount),
@@ -550,9 +552,9 @@ function RecurringExpensesPanel({
                         is_active: nextActive,
                         amount_mode: expense.amount_mode,
                         starts_on: expense.starts_on,
-                        ends_on: expense.ends_on,
+                        ends_on: nextEnd,
                       }))
-                      if (!error && !nextActive) {
+                      if (!error && (canEndFromNextMonth || !nextActive)) {
                         setSelectedExpenseIds((current) => current.filter((id) => id !== expense.id))
                         setDrafts((current) => {
                           const next = { ...current }
@@ -564,8 +566,9 @@ function RecurringExpensesPanel({
                       })()
                     }}
                   >
-                    {expense.is_active ? 'Dejar de usar' : 'Volver a usar'}
-                  </button>
+                    {expense.is_active ? endMonthEnabled && (!expense.starts_on || expense.starts_on <= `${getLocalMonthValue()}-01`) ? 'Dejar de usar desde el próximo mes' : 'Dejar de usar' : 'Volver a usar'}
+                  </button>}
+                  {endMonthEnabled && expense.ends_on && <span className="recurring-card-paid-note">Vigente hasta {formatStartMonth(expense.ends_on.slice(0, 7))}</span>}
                   <button className="text-button danger" disabled={isBusy} onClick={(event) => {
                     event.currentTarget.closest('details')?.removeAttribute('open')
                     if (!window.confirm(`¿Eliminar definitivamente «${expense.name}»? Si tiene pagos históricos, no podrá eliminarse y deberás usar «Dejar de usar». Si no tiene pagos, también se quitarán sus importes mensuales configurados.`)) return

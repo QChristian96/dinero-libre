@@ -44,3 +44,38 @@ test('el disponible no se descuenta dos veces al pagar', () => {
   assert.equal(cashBefore - debtBefore, 80_000n)
   assert.equal(cashAfter - debtAfter, 80_000n)
 })
+
+import { mergeMovements } from '../src/lib/movements.ts'
+import { summarizeMonth } from '../src/lib/financialSummary.ts'
+import { aggregateExpensesByCategory } from '../src/lib/expenseAnalytics.ts'
+import type { FinancialTransaction, Category } from '../src/hooks/useTransactions.ts'
+
+test('un abono descuenta efectivo, pero no aumenta de nuevo el gasto en movimientos ni estadísticas', () => {
+  const cashRepayment = {
+    id: 'cash-one', space_id: 'space-a', created_by: 'user-a',
+    transaction_type: 'expense', amount: '50.00', category_id: 'otros_gastos',
+    description: 'Abono a compra pendiente', occurred_on: '2026-12-10',
+    created_at: '2026-12-10T12:00:00Z', categories: { name: 'Otros gastos' },
+  } as FinancialTransaction
+  const categories: Category[] = [
+    { id: 'compras', name: 'Compras', transaction_type: 'expense' },
+    { id: 'otros_gastos', name: 'Otros gastos', transaction_type: 'expense' },
+  ]
+  const movements = mergeMovements([cashRepayment], [], categories, 'space-a',
+    [purchase], ['cash-one'])
+  assert.equal(movements.length, 1)
+  assert.equal(movements[0].source, 'deferred')
+  assert.equal(movements[0].amount, '200.00')
+  assert.equal(summarizeMonth(movements, '2026-12').expenseCents, 20_000n)
+  const totals = aggregateExpensesByCategory(movements, categories, 'space-a', '2026-12')
+  assert.equal(totals.totalExpenseCents, 20_000n)
+  assert.equal(totals.categories.find((x) => x.categoryId === 'compras')?.amountCents, 20_000n)
+  assert.equal(totals.categories.some((x) => x.categoryId === 'otros_gastos'), false)
+})
+
+test('la compra de otro período afecta su mes, no se traslada al mes del abono', () => {
+  const categories: Category[] = [{ id: 'compras', name: 'Compras', transaction_type: 'expense' }]
+  const merged = mergeMovements([], [], categories, 'space-a', [purchase], [])
+  assert.equal(summarizeMonth(merged, '2026-12').expenseCents, 20_000n)
+  assert.equal(summarizeMonth(merged, '2027-01').expenseCents, 0n)
+})

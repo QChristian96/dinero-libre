@@ -75,6 +75,9 @@ begin
 
   select r.space_id into target_space
   from public.recurring_expenses r where r.id=target_id for update;
+  -- ON DELETE CASCADE del padre solo debe continuar si este ya desapareció;
+  -- la propia FK impide borrar un padre con pagos históricos.
+  if not found and tg_op='DELETE' then return old; end if;
   if not found or not exists (
     select 1 from public.space_members m
     where m.space_id=target_space and m.user_id=auth.uid()
@@ -142,7 +145,8 @@ begin
   if (new.name,new.planned_amount,new.due_day) is distinct from
      (old.name,old.planned_amount,old.due_day)
      and (exists(select 1 from public.recurring_expense_payments p where p.recurring_expense_id=old.id)
-       or exists(select 1 from public.credit_card_recurring_expense_payments cp where cp.recurring_expense_id=old.id))
+       or exists(select 1 from public.credit_card_recurring_expense_payments cp where cp.recurring_expense_id=old.id)
+       or exists(select 1 from public.recurring_expense_configuration_versions v where v.recurring_expense_id=old.id))
   then
     raise exception 'Use a dated version to change an obligation with payment history'
       using errcode='23514';

@@ -625,7 +625,7 @@ function PlanningSection({ transactions, movements, budget, categoryBudgets, rec
 
     <div id="planning-panel-presupuestos" className="planning-tab-panel" role="tabpanel" aria-labelledby="planning-tab-presupuestos" hidden={visibleActiveTab !== 'presupuestos'}>
       <div className="planning-panel-heading"><h2>Presupuesto global</h2><p>Límite mensual del espacio, comparado con tus gastos reales.</p></div>
-      <BudgetPanel compact budgetAmount={budget.budget?.amount ?? null} progress={budgetProgress} isLoading={budget.isLoading || financialLoading} error={budget.error ?? cardError} onRetry={() => { budget.refresh(); if (creditCard.enabled) creditCard.refresh() }} onSave={budget.saveBudget} onDelete={budget.deleteBudget} />
+      <BudgetPanel key={`${spaceId ?? ''}:${month}`} compact budgetAmount={budget.budget?.amount ?? null} progress={budgetProgress} isLoading={budget.isLoading || financialLoading} error={budget.error ?? cardError} onRetry={() => { budget.refresh(); if (creditCard.enabled) creditCard.refresh() }} onSave={budget.saveBudget} onDelete={budget.deleteBudget} />
       {categoryBudgets.enabled && <CategoryBudgetsPanel key={`${spaceId ?? ''}:${month}`} budgets={categoryBudgets.budgets} categories={transactions.categories} movements={movements} spaceId={spaceId} month={month} isLoading={categoryBudgets.isLoading || financialLoading} error={categoryBudgets.error ?? cardError} onRetry={() => { categoryBudgets.refresh(); transactions.refresh(); if (creditCard.enabled) creditCard.refresh() }} onSave={categoryBudgets.saveBudget} onDelete={categoryBudgets.deleteBudget} />}
     </div>
 

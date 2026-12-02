@@ -28,7 +28,8 @@ Estado: **candidato a validación**, NO se considera publicado ni completamente 
 - [ ] Probar desde la aplicación con `VITE_RECURRING_END_MONTH_ENABLED=true`, especialmente alta y pago de una obligación de un mes, sin confundirla con la migración de base.
 - [ ] Validar el flujo completo desde la UI para una obligación de diciembre 2026, ausencia en enero 2027, cierre desde el próximo mes y un pago con tarjeta. La prueba SQL 014 cubrió efectivo, fechas y rechazo fuera de vigencia; todavía falta la validación TC y de interfaz.
 - [x] El propietario confirmó la prueba funcional exitosa del versionado temporal de obligaciones con banderas locales activadas. Las pruebas SQL 015 de efectivo/TC siguen verdes.
-- [ ] Validar PWA, carga sin conexión, recarga y rutas en entorno de prueba, sin comprometer la versión estable.
+- [x] PWA: build validado automáticamente (manifiesto, íconos PNG y maskable, precache, y política de actualizaciones manuales) en run 46832503940.
+- [ ] **Probar en dispositivo real**: instalación, navegación, actualización diferida sin perder formularios, sin conexión, reconexión y rutas, según `docs/PWA_RELEASE_VALIDATION.md`.
 - [ ] Revisar rendimiento en red móvil y refrescos redundantes de Supabase (captura DevTools mostró múltiples consultas y una respuesta 409 durante una operación anterior; investigar antes de release si se repite).
 - [ ] Revisar el historial entre meses: los pagos reales no deben reescribirse ni mostrarse como deuda nueva.
 
@@ -37,6 +38,7 @@ Estado: **candidato a validación**, NO se considera publicado ni completamente 
 - [x] Añadida regresión unitaria para ahorros, resumen mensual y pagos vinculados (archivo `tests/savingsAndMovements.test.ts`).
 - [ ] Prueba manual de Ahorro: cambiar de mes durante edición, reservar, modificar, quitar y comprobar movimiento real nulo.
 - [ ] Prueba manual de alta/edición de movimientos con otro miembro del espacio.
+- [x] Actualizaciones de PWA cambiadas de `autoUpdate` a `prompt`: aviso discreto «Actualizar / Más tarde» para no perder formularios financieros.
 - [ ] Validación real de PWA en móvil/escritorio, instalación, actualización y aviso sin conexión.
 
 ## Pendientes de producto que NO deben pasar inadvertidos

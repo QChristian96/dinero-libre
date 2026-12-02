@@ -808,6 +808,13 @@ function MovementForm({ initialType, spaceName, categories, recentTransactions, 
               <button type="button" className={transactionType === 'expense' ? 'selected' : ''} onClick={() => selectType('expense')} disabled={isSaving}>Gasto</button>
               <button type="button" className={transactionType === 'income' ? 'selected' : ''} onClick={() => selectType('income')} disabled={isSaving}>Ingreso</button>
             </div>
+            <label className="amount-field compact-amount">Importe <div><span>S/</span><input value={amount} onChange={(event) => { setAmount(event.target.value); setError(null) }} inputMode="decimal" placeholder="0.00" autoFocus disabled={isSaving} /></div></label>
+
+            <fieldset className="category-fieldset"><legend>Categoría</legend>
+              {recentCategories.length > 0 && <div className="recent-categories" aria-label="Categorías usadas recientemente">{recentCategories.map((category) => <button type="button" className={categoryId === category.id ? 'selected' : ''} key={category.id} onClick={() => selectCategory(category.id)} disabled={isSaving}>{category.name}</button>)}</div>}
+              <span className="select-wrap category-select-secondary"><select value={categoryId} onChange={(event) => selectCategory(event.target.value)} disabled={isSaving} required><option value="" disabled>{categories.length === 0 ? 'Cargando categorías…' : 'Ver todas las categorías'}</option>{availableCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select><Icon name="chevron" size={17} /></span>
+            </fieldset>
+
             {(creditCardEnabled || deferredEnabled) && transactionType === 'expense' && (
               <fieldset className="payment-method-fieldset">
                 <legend>¿Cómo pagaste?</legend>
@@ -823,12 +830,6 @@ function MovementForm({ initialType, spaceName, categories, recentTransactions, 
                 {!hasCreditCard && creditCardEnabled && !creditCardLoading && !creditCardError && <small>Configura tu tarjeta en Planificación → Tarjeta para usarla aquí.</small>}
               </fieldset>
             )}
-            <label className="amount-field compact-amount">Importe <div><span>S/</span><input value={amount} onChange={(event) => { setAmount(event.target.value); setError(null) }} inputMode="decimal" placeholder="0.00" autoFocus disabled={isSaving} /></div></label>
-
-            <fieldset className="category-fieldset"><legend>Categoría</legend>
-              {recentCategories.length > 0 && <div className="recent-categories" aria-label="Categorías usadas recientemente">{recentCategories.map((category) => <button type="button" className={categoryId === category.id ? 'selected' : ''} key={category.id} onClick={() => selectCategory(category.id)} disabled={isSaving}>{category.name}</button>)}</div>}
-              <span className="select-wrap category-select-secondary"><select value={categoryId} onChange={(event) => selectCategory(event.target.value)} disabled={isSaving} required><option value="" disabled>{categories.length === 0 ? 'Cargando categorías…' : 'Ver todas las categorías'}</option>{availableCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select><Icon name="chevron" size={17} /></span>
-            </fieldset>
 
             {usingDeferred && <label className="amount-field compact-amount">¿Cuándo piensas pagarlo? (opcional)<input type="date" value={dueOn} min={date} onChange={(event) => { setDueOn(event.target.value); setError(null) }} disabled={isSaving}/></label>}
             {showMealType && !usingDeferred && <fieldset className="meal-type-fieldset"><legend>Tipo de alimentación <small>opcional</small></legend><div className="meal-type-toggle"><button type="button" className={mealType === '' ? 'selected' : ''} onClick={() => setMealType('')} disabled={isSaving}>Sin tipo</button>{MEAL_TYPE_OPTIONS.map((option) => <button type="button" className={mealType === option.value ? 'selected' : ''} key={option.value} onClick={() => setMealType(option.value)} disabled={isSaving}>{option.shortLabel}</button>)}</div></fieldset>}

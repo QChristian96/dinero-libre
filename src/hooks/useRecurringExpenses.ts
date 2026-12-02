@@ -47,7 +47,7 @@ export function useRecurringExpenses(spaceId: string | null, monthValue: string)
     const { data: expenseData, error: expenseError } = await expenseQuery.eq('space_id', spaceId).order('due_day').order('name')
     if (!isCurrent()) return false
     if (expenseError) {
-      const migrationMissing = /amount_mode|starts_on/i.test(expenseError.message)
+      const migrationMissing = /amount_mode|starts_on|ends_on/i.test(expenseError.message)
       setState({ spaceId, expenses: [], payments: [], monthlyAmounts: [], isLoading: false, error: migrationMissing ? 'La actualización de obligaciones aún no está aplicada en la base de datos.' : 'No pudimos cargar las obligaciones mensuales.' })
       return false
     }
@@ -97,7 +97,7 @@ export function useRecurringExpenses(spaceId: string | null, monthValue: string)
     if (!supabase || !spaceId) return 'Selecciona un espacio antes de crear una obligación.'
     const payload = RECURRING_END_MONTH_ENABLED ? input : RECURRING_VALIDITY_ENABLED ? { name: input.name, planned_amount: input.planned_amount, due_day: input.due_day, is_active: input.is_active, amount_mode: input.amount_mode, starts_on: input.starts_on } : toLegacyInput(input)
     const { error } = await supabase.from('recurring_expenses').insert({ space_id: spaceId, ...payload })
-    if (error) return 'No pudimos crear la obligación. Revisa los datos e inténtalo nuevamente.'
+    if (error) return RECURRING_END_MONTH_ENABLED && /ends_on|schema cache|column/i.test(error.message) ? 'La modalidad «Solo este mes» requiere aplicar la migración 014 antes de activarla.' : 'No pudimos crear la obligación. Revisa los datos e inténtalo nuevamente.'
     refresh(); return null
   }, [refresh, spaceId])
   const updateExpense = useCallback(async (id: string, input: RecurringExpenseInput) => {

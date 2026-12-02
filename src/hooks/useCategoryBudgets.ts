@@ -15,6 +15,7 @@ export type CategoryBudget = {
 }
 
 type CategoryBudgetState = {
+  scope: string
   budgets: CategoryBudget[]
   isLoading: boolean
   error: string | null
@@ -33,7 +34,8 @@ function categoryBudgetError(message: string, code?: string) {
 }
 
 export function useCategoryBudgets(spaceId: string | null, monthValue: string) {
-  const [state, setState] = useState<CategoryBudgetState>({ budgets: [], isLoading: CATEGORY_BUDGETS_ENABLED, error: null })
+  const scope = `${spaceId ?? ''}:${monthValue}`
+  const [state, setState] = useState<CategoryBudgetState>({ scope: '', budgets: [], isLoading: CATEGORY_BUDGETS_ENABLED, error: null })
   const [requestVersion, setRequestVersion] = useState(0)
   const { year, month } = getPeriod(monthValue)
 
@@ -41,15 +43,15 @@ export function useCategoryBudgets(spaceId: string | null, monthValue: string) {
     let active = true
     const load = async () => {
       if (!CATEGORY_BUDGETS_ENABLED || !spaceId) {
-        if (active) setState({ budgets: [], isLoading: false, error: null })
+        if (active) setState({ scope, budgets: [], isLoading: false, error: null })
         return
       }
       if (!supabase) {
-        if (active) setState({ budgets: [], isLoading: false, error: 'No se pudo conectar con Supabase.' })
+        if (active) setState({ scope, budgets: [], isLoading: false, error: 'No se pudo conectar con Supabase.' })
         return
       }
 
-      if (active) setState((current) => ({ ...current, isLoading: true, error: null }))
+      if (active) setState({ scope, budgets: [], isLoading: true, error: null })
       const { data, error } = await supabase.from('category_budgets')
         .select('id, space_id, year, month, category_id, amount, created_by, created_at, updated_at')
         .eq('space_id', spaceId)
@@ -58,20 +60,21 @@ export function useCategoryBudgets(spaceId: string | null, monthValue: string) {
         .order('category_id')
       if (!active) return
       if (error) {
-        setState({ budgets: [], isLoading: false, error: categoryBudgetError(error.message, error.code) })
+        setState({ scope, budgets: [], isLoading: false, error: categoryBudgetError(error.message, error.code) })
         return
       }
-      setState({ budgets: (data ?? []) as CategoryBudget[], isLoading: false, error: null })
+      setState({ scope, budgets: (data ?? []) as CategoryBudget[], isLoading: false, error: null })
     }
     void load()
     return () => { active = false }
-  }, [month, requestVersion, spaceId, year])
+  }, [month, requestVersion, scope, spaceId, year])
 
   const refresh = useCallback(() => setRequestVersion((version) => version + 1), [])
 
   const saveBudget = useCallback(async (categoryId: string, amount: number) => {
     if (!CATEGORY_BUDGETS_ENABLED) return 'Los presupuestos por categoría aún no están habilitados.'
     if (!supabase || !spaceId) return 'Selecciona un espacio antes de configurar el presupuesto.'
+    if (state.scope !== scope || state.isLoading || state.error) return 'Cambiaste de espacio o mes. Revisa el período antes de guardar.'
     if (!categoryId) return 'Selecciona una categoría de gasto.'
     if (!Number.isFinite(amount) || amount <= 0) return 'Ingresa un presupuesto mayor que cero.'
 
@@ -89,18 +92,20 @@ export function useCategoryBudgets(spaceId: string | null, monthValue: string) {
     }
     refresh()
     return null
-  }, [month, refresh, spaceId, state.budgets, year])
+  }, [month, refresh, scope, spaceId, state, year])
 
   const deleteBudget = useCallback(async (categoryId: string) => {
     if (!CATEGORY_BUDGETS_ENABLED) return 'Los presupuestos por categoría aún no están habilitados.'
     if (!supabase) return 'No se pudo conectar con Supabase.'
+    if (!spaceId || state.scope !== scope || state.isLoading || state.error) return 'Cambiaste de espacio o mes. Revisa el período antes de quitar el presupuesto.'
     const existing = state.budgets.find((budget) => budget.category_id === categoryId)
     if (!existing) return 'No hay presupuesto para eliminar en esta categoría.'
     const { data, error } = await supabase.from('category_budgets').delete().eq('id', existing.id).select('id')
     if (error || !data?.length) return 'No pudimos eliminar el presupuesto de esta categoría. Es posible que ya no tengas permiso.'
     refresh()
     return null
-  }, [refresh, state.budgets])
+  }, [refresh, scope, spaceId, state])
 
-  return { enabled: CATEGORY_BUDGETS_ENABLED, ...state, refresh, saveBudget, deleteBudget }
+  const current = state.scope === scope
+  return { enabled: CATEGORY_BUDGETS_ENABLED, ...state, budgets: current ? state.budgets : [], isLoading: state.isLoading || !current, refresh, saveBudget, deleteBudget }
 }

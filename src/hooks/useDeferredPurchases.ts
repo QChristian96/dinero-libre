@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import type { DeferredPurchase, DeferredPayment } from '../lib/deferredPurchases'
 
 export const DEFERRED_PURCHASES_ENABLED = import.meta.env.VITE_DEFERRED_PURCHASES_ENABLED === 'true'
+export const DEFERRED_CORRECTIONS_ENABLED = DEFERRED_PURCHASES_ENABLED && import.meta.env.VITE_DEFERRED_CORRECTIONS_ENABLED === 'true'
 
 type State = {
   scope: string
@@ -30,7 +31,9 @@ export function useDeferredPurchases(spaceId: string | null) {
     }
     setState((previous) => ({ ...previous, scope, isLoading: true, error: null }))
     const purchaseResult = await supabase.from('deferred_purchases')
-      .select('id, space_id, amount, category_id, description, occurred_on, due_on, created_by, created_at, status, updated_at')
+      .select(DEFERRED_CORRECTIONS_ENABLED
+        ? 'id, space_id, amount, category_id, description, occurred_on, due_on, created_by, created_at, status, updated_at'
+        : 'id, space_id, amount, category_id, description, occurred_on, due_on, created_by, created_at')
       .eq('space_id', spaceId)
       .order('occurred_on', { ascending: false })
     if (!current()) return false
@@ -118,7 +121,7 @@ export function useDeferredPurchases(spaceId: string | null) {
     occurredOn?: string
     dueOn?: string | null
   }) => {
-    if (!DEFERRED_PURCHASES_ENABLED) return 'Esta función todavía no está habilitada.'
+    if (!DEFERRED_CORRECTIONS_ENABLED) return 'Las correcciones todavía no están habilitadas.'
     if (!supabase || !spaceId || state.scope !== scope || state.isLoading || state.error) return 'Espera a que termine de cargar el espacio.'
     const purchase = state.purchases.find((item) => item.id === input.id)
     if (!purchase || purchase.status === 'cancelled') return 'Esta compra ya no está disponible.'
@@ -146,6 +149,7 @@ export function useDeferredPurchases(spaceId: string | null) {
   const current = state.scope === scope
   return {
     enabled: DEFERRED_PURCHASES_ENABLED,
+    correctionsEnabled: DEFERRED_CORRECTIONS_ENABLED,
     purchases: current ? state.purchases : [],
     payments: current ? state.payments : [],
     isLoading: state.isLoading || !current,

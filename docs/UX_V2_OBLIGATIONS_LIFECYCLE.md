@@ -1,6 +1,6 @@
 # Dinero Libre 2.0 — obligaciones fáciles, historial inmutable
 
-Estado (diciembre de 2026): **decisiones UX y diseño propuesto**. El borrado protegido, el filtro Archivadas y los avisos de nombre duplicado ya están en la rama de UX. Los modelos por período/fin de vigencia **no** están implementados en esta entrega.
+Estado (diciembre de 2026): **decisiones UX y diseño propuesto**. El borrado protegido, el filtro Archivadas y los avisos de nombre duplicado ya están en la rama de UX. La modalidad de **un solo mes** quedó implementada en código bajo bandera, pendiente de aplicar y verificar la migración 014. El versionado histórico de atributos y el cierre futuro con fecha efectiva siguen pendientes.
 
 ## Casos cotidianos
 1. **Internet S/ 90 todos los meses:** crear una vez con nombre, monto y día. Después pagar desde Inicio.
@@ -39,8 +39,9 @@ Estado (diciembre de 2026): **decisiones UX y diseño propuesto**. El borrado pr
 - [x] Acción **Dejar de usar / Volver a usar** conservando el comportamiento actual de `is_active`; *aún no es fin de vigencia histórico*.
 - [x] **Eliminar definitivamente** intenta borrar solo la configuración; FK protege obligaciones con pagos vinculados y reporta la restricción.
 - [x] Aviso no bloqueante en alta rápida y formulario completo por nombre equivalente.
-- [ ] UI completa de obligación **Solo este mes**.
-- [ ] Configuración con vigencia efectiva y cambio **desde el próximo mes**.
+- [x] UI de obligación **Solo este mes** con bandera `VITE_RECURRING_END_MONTH_ENABLED=true` (requiere migración 014 aplicada y probada).
+- [x] Límite de vigencia `ends_on` para nuevas obligaciones de un mes y protección de pagos posteriores; migración preparada, no aplicada.
+- [ ] Versionado de nombre/día/importe base y cambio **desde el próximo mes**.
 - [ ] Validaciones de regresión Supabase, móvil, compilación y lint ejecutadas por el desarrollador.
 
 ## Validación manual de la entrega

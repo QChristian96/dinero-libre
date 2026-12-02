@@ -55,7 +55,8 @@ export function useDeferredPurchases(spaceId: string | null) {
   }, [scope, spaceId])
 
   useEffect(() => {
-    void reload()
+    const load = () => { void reload() }
+    load()
     return () => { requestRef.current += 1 }
   }, [reload])
 

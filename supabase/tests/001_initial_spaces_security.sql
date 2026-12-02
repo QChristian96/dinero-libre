@@ -22,10 +22,10 @@ with shared_space as (
   from shared_space
 )
 insert into public.space_members (space_id, user_id, role)
-select current_setting('app.test_shared_space_id')::uuid, 'USER_A_UUID', 'owner'
+select current_setting('app.test_shared_space_id')::uuid, 'USER_A_UUID'::uuid, 'owner'
 from saved_id
 union all
-select current_setting('app.test_shared_space_id')::uuid, 'USER_B_UUID', 'member'
+select current_setting('app.test_shared_space_id')::uuid, 'USER_B_UUID'::uuid, 'member'
 from saved_id;
 
 -- A: lectura de perfil propio y espacio compartido autorizada; perfil de B denegado.

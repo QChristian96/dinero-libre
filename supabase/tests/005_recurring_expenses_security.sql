@@ -15,8 +15,8 @@ select set_config('app.personal_transaction_count', count(*)::text, true)
 from public.transactions where space_id = current_setting('app.personal_space_id')::uuid;
 
 with inserted_expense as (
-  insert into public.recurring_expenses (space_id, name, planned_amount, due_day, created_by)
-  values (current_setting('app.personal_space_id')::uuid, 'Internet', 99.90, 31, 'USER_C_UUID')
+  insert into public.recurring_expenses (space_id, name, planned_amount, due_day, created_by, starts_on)
+  values (current_setting('app.personal_space_id')::uuid, 'Internet', 99.90, 31, 'USER_C_UUID', date '2026-02-01')
   returning id
 )
 select set_config('app.personal_expense_id', id::text, true) from inserted_expense;
@@ -177,8 +177,8 @@ $$;
 
 -- Otro gasto no puede reutilizar la transaction ya asociada a otra obligación.
 select set_config('app.second_expense_id', gen_random_uuid()::text, true);
-insert into public.recurring_expenses (id, space_id, name, planned_amount, due_day)
-values (current_setting('app.second_expense_id')::uuid, current_setting('app.personal_space_id')::uuid, 'Seguro', 50, 15);
+insert into public.recurring_expenses (id, space_id, name, planned_amount, due_day, starts_on)
+values (current_setting('app.second_expense_id')::uuid, current_setting('app.personal_space_id')::uuid, 'Seguro', 50, 15, date '2026-02-01');
 do $$
 begin
   insert into public.recurring_expense_payments (recurring_expense_id, year, month, transaction_id)
@@ -226,10 +226,10 @@ $$;
 -- Fechas de vencimiento: día 31 se ajusta a fin de mes.
 do $$
 begin
-  if public.recurring_due_date(2026, 2, 29) <> date '2026-02-28' then raise exception '29 de febrero no ajustado'; end if;
-  if public.recurring_due_date(2026, 2, 30) <> date '2026-02-28' then raise exception '30 de febrero no ajustado'; end if;
-  if public.recurring_due_date(2026, 2, 31) <> date '2026-02-28' then raise exception '31 de febrero no ajustado'; end if;
-  if public.recurring_due_date(2024, 2, 31) <> date '2024-02-29' then raise exception '31 en febrero bisiesto no ajustado'; end if;
+  if public.recurring_due_date(2026, 2::smallint, 29::smallint) <> date '2026-02-28' then raise exception '29 de febrero no ajustado'; end if;
+  if public.recurring_due_date(2026, 2::smallint, 30::smallint) <> date '2026-02-28' then raise exception '30 de febrero no ajustado'; end if;
+  if public.recurring_due_date(2026, 2::smallint, 31::smallint) <> date '2026-02-28' then raise exception '31 de febrero no ajustado'; end if;
+  if public.recurring_due_date(2024, 2::smallint, 31::smallint) <> date '2024-02-29' then raise exception '31 en febrero bisiesto no ajustado'; end if;
 end;
 $$;
 
@@ -246,8 +246,8 @@ $$;
 
 select set_config('request.jwt.claim.sub', 'USER_A_UUID', true);
 with inserted_expense as (
-  insert into public.recurring_expenses (space_id, name, planned_amount, due_day)
-  values (current_setting('app.shared_space_id')::uuid, 'Alquiler', 1500, 1)
+  insert into public.recurring_expenses (space_id, name, planned_amount, due_day, starts_on)
+  values (current_setting('app.shared_space_id')::uuid, 'Alquiler', 1500, 1, date '2026-02-01')
   returning id
 )
 select set_config('app.shared_expense_id', id::text, true) from inserted_expense;
@@ -314,10 +314,10 @@ declare
   status_value text;
   expected_status text;
 begin
-  select year, month, due_date, status
+  select status_row.year, status_row.month, status_row.due_date, status_row.status
   into status_year, status_month, due_date, status_value
-  from public.recurring_expense_current_status
-  where recurring_expense_id = current_setting('app.shared_expense_id')::uuid;
+  from public.recurring_expense_current_status as status_row
+  where status_row.recurring_expense_id = current_setting('app.shared_expense_id')::uuid;
 
   select count(*) into status_count from public.recurring_expense_current_status
   where recurring_expense_id = current_setting('app.shared_expense_id')::uuid;

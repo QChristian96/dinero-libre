@@ -178,8 +178,8 @@ $$;
 
 -- Una obligación pagada se descuenta solo por su transaction real vinculada.
 with inserted_expense as (
-  insert into public.recurring_expenses (space_id, name, planned_amount, due_day, amount_mode)
-  values (current_setting('app.balance_space_id')::uuid, 'Obligación pagada', 7.00, 15, 'fixed')
+  insert into public.recurring_expenses (space_id, name, planned_amount, due_day, amount_mode, starts_on)
+  values (current_setting('app.balance_space_id')::uuid, 'Obligación pagada', 7.00, 15, 'fixed', date '2026-04-01')
   returning id
 )
 select set_config('app.paid_expense_id', id::text, true) from inserted_expense;

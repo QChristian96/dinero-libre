@@ -18,8 +18,8 @@ select set_config('app.personal_space_id', id::text, true)
 from public.spaces where owner_id = 'USER_A_UUID' and kind = 'personal';
 
 with inserted_expense as (
-  insert into public.recurring_expenses (space_id, name, planned_amount, due_day, amount_mode)
-  values (current_setting('app.personal_space_id')::uuid, 'Regresión ambigüedad', 100.00, 15, 'variable')
+  insert into public.recurring_expenses (space_id, name, planned_amount, due_day, amount_mode, starts_on)
+  values (current_setting('app.personal_space_id')::uuid, 'Regresión ambigüedad', 100.00, 15, 'variable', date '2026-03-01')
   returning id
 )
 select set_config('app.regression_expense_id', id::text, true) from inserted_expense;

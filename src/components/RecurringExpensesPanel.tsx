@@ -29,6 +29,7 @@ type ExpenseInput = {
   amount_mode: AmountMode
   starts_on: string | null
   ends_on?: string | null
+  edit_scope?: 'month' | 'future'
 }
 
 type RecurringExpensesPanelProps = {
@@ -41,6 +42,7 @@ type RecurringExpensesPanelProps = {
   validityEnabled?: boolean
   endMonthEnabled?: boolean
   monthlyAmountsEnabled?: boolean
+  configurationVersionsEnabled?: boolean
   isLoading: boolean
   error: string | null
   isRecordingPayments: boolean
@@ -51,6 +53,7 @@ type RecurringExpensesPanelProps = {
   onRetry: () => void
   onCreate: (input: ExpenseInput) => Promise<string | null>
   onUpdate: (id: string, input: ExpenseInput) => Promise<string | null>
+  onSaveConfiguration: (id: string, scope: 'month' | 'future', effectiveMonth: string, input: Pick<ExpenseInput, 'name' | 'planned_amount' | 'due_day'>) => Promise<string | null>
   onDelete: (id: string) => Promise<string | null>
   onSaveMonthlyAmount: (expenseId: string, amount: number | null) => Promise<string | null>
   onLink: (expenseId: string, transactionId: string) => Promise<string | null>
@@ -113,6 +116,7 @@ function RecurringExpensesPanel({
   validityEnabled = false,
   endMonthEnabled = false,
   monthlyAmountsEnabled = false,
+  configurationVersionsEnabled = false,
   isLoading,
   error,
   isRecordingPayments,
@@ -123,6 +127,7 @@ function RecurringExpensesPanel({
   onRetry,
   onCreate,
   onUpdate,
+  onSaveConfiguration,
   onDelete,
   onSaveMonthlyAmount,
   onLink,
@@ -447,18 +452,21 @@ function RecurringExpensesPanel({
         <RecurringForm
           title="Editar obligación"
           endMonthEnabled={endMonthEnabled}
+          configurationVersionsEnabled={configurationVersionsEnabled}
           initial={editing}
           existingExpenses={expenses}
           validityEnabled={validityEnabled}
           spaceName={spaceName}
-          currentMonth={getLocalMonthValue()}
+          currentMonth={month}
           earliestPaymentMonth={getEarliestPaymentMonth([
             ...payments.filter((payment) => payment.recurring_expense_id === editing.id),
             ...creditCardPayments.filter((payment) => payment.recurringExpenseId === editing.id),
           ])}
           onCancel={() => setEditing(null)}
           onSubmit={async (input) => {
-            const error = await run(() => onUpdate(editing.id, input))
+            const error = await run(() => configurationVersionsEnabled
+              ? onSaveConfiguration(editing.id, input.edit_scope ?? 'month', month, input)
+              : onUpdate(editing.id, input))
             if (!error) {
               setEditing(null)
               setSelectedExpenseIds((current) => current.filter((id) => id !== editing.id))
@@ -760,6 +768,7 @@ function RecurringForm({
   initial,
   existingExpenses,
   endMonthEnabled,
+  configurationVersionsEnabled = false,
   validityEnabled,
   spaceName,
   currentMonth,
@@ -771,6 +780,7 @@ function RecurringForm({
   initial?: RecurringExpense
   existingExpenses: RecurringExpense[]
   endMonthEnabled: boolean
+  configurationVersionsEnabled?: boolean
   validityEnabled: boolean
   spaceName: string | null
   currentMonth: string
@@ -783,6 +793,7 @@ function RecurringForm({
   const [day, setDay] = useState(initial ? String(initial.due_day) : '')
   const [amountMode, setAmountMode] = useState<AmountMode>(initial?.amount_mode ?? 'fixed')
   const [oneMonthOnly, setOneMonthOnly] = useState(false)
+  const [editScope, setEditScope] = useState<'month' | 'future'>('month')
   const [startMonth, setStartMonth] = useState(initial ? startDateToMonth(initial.starts_on) ?? '' : currentMonth)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -839,6 +850,7 @@ function RecurringForm({
         amount_mode: amountMode,
         starts_on: validityEnabled && startMonth ? monthToStartDate(startMonth) : null,
         ends_on: initial?.ends_on ?? (endMonthEnabled && oneMonthOnly && startMonth ? monthToStartDate(startMonth) : null),
+        edit_scope: initial && configurationVersionsEnabled ? editScope : undefined,
       })
       if (result) setError(result)
     } catch {
@@ -876,16 +888,17 @@ function RecurringForm({
       </div>
 
       {!initial && endMonthEnabled && <div className="ux-repeat-options" role="group" aria-label="Frecuencia de obligación"><button type="button" className={!oneMonthOnly ? 'active' : ''} aria-pressed={!oneMonthOnly} disabled={isSaving} onClick={() => setOneMonthOnly(false)}>Cada mes</button><button type="button" className={oneMonthOnly ? 'active' : ''} aria-pressed={oneMonthOnly} disabled={isSaving} onClick={() => setOneMonthOnly(true)}>Solo este mes</button></div>}
-      <fieldset className="recurring-amount-mode">
+      {initial && configurationVersionsEnabled && <fieldset className="recurring-amount-mode"><legend>¿Cuándo aplica el cambio?</legend><div className="recurring-amount-toggle"><button type="button" className={editScope === 'month' ? 'selected' : ''} aria-pressed={editScope === 'month'} disabled={isSaving} onClick={() => setEditScope('month')}>Solo este mes</button><button type="button" className={editScope === 'future' ? 'selected' : ''} aria-pressed={editScope === 'future'} disabled={isSaving} onClick={() => setEditScope('future')}>Desde este mes</button></div><small>Los meses anteriores permanecen sin cambios.</small></fieldset>}
+      {!initial || !configurationVersionsEnabled ? <fieldset className="recurring-amount-mode">
         <legend>Tipo de importe</legend>
         <div className="recurring-amount-toggle">
           <button type="button" className={amountMode === 'fixed' ? 'selected' : ''} onClick={() => setAmountMode('fixed')} disabled={isSaving}>Fijo</button>
           <button type="button" className={amountMode === 'variable' ? 'selected' : ''} onClick={() => setAmountMode('variable')} disabled={isSaving}>Variable</button>
         </div>
         <small>{amountMode === 'fixed' ? 'El pago debe coincidir con el importe previsto.' : 'Se usa en meses sin importe específico; el pago real también puede variar.'}</small>
-      </fieldset>
+      </fieldset> : null}
 
-      {validityEnabled && (
+      {validityEnabled && !configurationVersionsEnabled && (
         <label className="recurring-field">
           Mes de inicio
           <input type="month" value={startMonth} max={earliestPaymentMonth ?? undefined} placeholder="AAAA-MM" onChange={(event) => setStartMonth(event.target.value)} disabled={isSaving} />

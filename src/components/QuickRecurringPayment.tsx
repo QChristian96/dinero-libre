@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Category } from '../hooks/useTransactions'
 import type { RecurringExpense, RecurringPaymentPayload } from '../hooks/useRecurringExpenses'
-import { formatPen, getLocalMonthValue, toCents } from '../lib/financialSummary'
+import { formatPen, toCents } from '../lib/financialSummary'
 import { getPeruToday, getRecurringDueDate } from '../lib/recurringExpenses'
 import { getEffectiveRecurringAmount } from '../lib/recurringMonthlyAmounts'
 import { getRecurringApplicability } from '../lib/recurringValidity'
@@ -73,7 +73,7 @@ export default function QuickRecurringPayment({
   const paid = isAlreadyPaid || saved
   const notStarted = validityEnabled && getRecurringApplicability(obligation.starts_on, month) === 'not_started'
   const canPay = obligation.is_active && !paid && !notStarted && expenseCategories.length > 0
-  const [lastDay] = [new Date(year, monthNumber, 0).getDate()]
+  const lastDay = new Date(year, monthNumber, 0).getDate()
   const maxDate = `${month}-${String(lastDay).padStart(2, '0')}`
 
   useEffect(() => {
@@ -86,8 +86,8 @@ export default function QuickRecurringPayment({
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (inFlightRef.current || paid) return
-    if (!canPay) { setError('Esta obligación no está disponible para registrar un pago.'); return }
+    if (inFlightRef.current || (paid && !didSucceedRef.current)) return
+    if (!didSucceedRef.current && !canPay) { setError('Esta obligación no está disponible para registrar un pago.'); return }
     const cents = obligation.amount_mode === 'fixed'
       ? toCents(obligation.planned_amount)
       : centsFromInput(amount)
@@ -104,7 +104,7 @@ export default function QuickRecurringPayment({
     try {
       // El flujo original verifica explícitamente los pagos con tarjeta.
       // Conservamos esa protección y la RPC atómica de pagos en efectivo/débito.
-      if (creditCardEnabled) {
+      if (creditCardEnabled && !didSucceedRef.current) {
         const check = await onCheckCardPaid([obligation.id], month)
         if (check.error) { setError(check.error); return }
         if (check.paidIds.includes(obligation.id)) {

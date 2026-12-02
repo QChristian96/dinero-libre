@@ -190,7 +190,7 @@ function RecurringExpensesPanel({
     return { expense, payment, cardPayment, paidCents, plannedCents, referenceCents, hasMonthlyAmount, dueDate, status, applicability, startMonth, statusLabel, statusClass }
   })
   const visibleExpenseRows = expenseRows
-    .filter(({ expense, payment, cardPayment, applicability }) => filter === 'archived' ? !expense.is_active : filter === 'paid' ? Boolean(payment || cardPayment) : filter === 'all' ? ((expense.is_active && applicability !== 'ended') || Boolean(payment || cardPayment)) : expense.is_active && !payment && !cardPayment && applicability !== 'not_started' && applicability !== 'ended'
+    .filter(({ expense, payment, cardPayment, applicability }) => filter === 'archived' ? !expense.is_active : filter === 'paid' ? Boolean(payment || cardPayment) : filter === 'all' ? ((expense.is_active && applicability !== 'ended') || Boolean(payment || cardPayment)) : expense.is_active && !payment && !cardPayment && applicability !== 'not_started' && applicability !== 'ended')
     .sort((left, right) => {
       const rank = (row: typeof left) => {
         if (!row.expense.is_active) return 5

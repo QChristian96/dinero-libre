@@ -5,6 +5,7 @@ import SpacesPanel from './components/SpacesPanel'
 import TransactionsList from './components/TransactionsList'
 import BudgetPanel from './components/BudgetPanel'
 import RecurringExpensesPanel from './components/RecurringExpensesPanel'
+import QuickRecurringPayment from './components/QuickRecurringPayment'
 import MonthlySavingsPanel from './components/MonthlySavingsPanel'
 import AccumulatedBalancePanel from './components/AccumulatedBalancePanel'
 import ExpenseCategoryStats from './components/ExpenseCategoryStats'
@@ -142,6 +143,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
   const [formType, setFormType] = useState<TransactionType>('expense')
   const [quickMenuOpen, setQuickMenuOpen] = useState(false)
   const [quickObligationOpen, setQuickObligationOpen] = useState(false)
+  const [quickPayExpenseId, setQuickPayExpenseId] = useState<string | null>(null)
   const [transactionNotice, setTransactionNotice] = useState<string | null>(null)
   const [selectedMonth, setSelectedMonth] = useState(getLocalMonthValue)
   const spaces = useSpaces(userId)
@@ -247,6 +249,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
   }
   const navigate = (nextSection: Section) => {
     setQuickMenuOpen(false)
+    setQuickPayExpenseId(null)
     setSection(nextSection)
     if (nextSection === 'inicio') {
       transactions.refresh()
@@ -256,6 +259,13 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
       if (creditCard.enabled) creditCard.refresh()
     }
   }
+  const selectedQuickPaymentExpense = quickPayExpenseId
+    ? recurringExpenses.expenses.find((expense) => expense.id === quickPayExpenseId) ?? null
+    : null
+  const quickPaymentAlreadyPaid = quickPayExpenseId !== null && (
+    recurringExpenses.payments.some((payment) => payment.recurring_expense_id === quickPayExpenseId)
+    || cardPaidExpenseIds.includes(quickPayExpenseId)
+  )
   const openCreditCard = () => {
     setPlanningTab('tarjeta')
     navigate('planificacion')
@@ -293,6 +303,7 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
           userInitials={getInitials(userDisplayName)}
           onOpenPlanning={() => navigate('planificacion')}
           onOpenObligations={() => { setPlanningTab('obligaciones'); navigate('planificacion') }}
+          onQuickPay={(expenseId) => setQuickPayExpenseId(expenseId)}
           onOpenMovements={() => navigate('movimientos')}
           onRetryFinancialData={() => { transactions.refresh(); recurringExpenses.refresh(); monthlySavings.refresh(); accumulatedBalance.refresh(); if (creditCard.enabled) creditCard.refresh() }}
           movements={movements}
@@ -344,13 +355,28 @@ function Dashboard({ userId, userEmail, userDisplayName, onUserUpdated }: { user
       <nav className="bottom-nav" aria-label="Navegación móvil">
         {mobileNavItems.map((item) => <NavButton key={item.id} item={item} active={section === item.id} onClick={() => navigate(item.id)} />)}
       </nav>
-      {!formOpen && !quickObligationOpen && section !== 'configuracion' && <button type="button" className="floating-add" onClick={() => setQuickMenuOpen(true)} aria-label="Abrir registro rápido" aria-haspopup="dialog"><Icon name="plus" size={25} /></button>}
+      {!formOpen && !quickObligationOpen && !quickPayExpenseId && section !== 'configuracion' && <button type="button" className="floating-add" onClick={() => setQuickMenuOpen(true)} aria-label="Abrir registro rápido" aria-haspopup="dialog"><Icon name="plus" size={25} /></button>}
       {quickMenuOpen && <QuickActionMenu
         onClose={() => setQuickMenuOpen(false)}
         onExpense={() => openMovement('expense')}
         onIncome={() => openMovement('income')}
         onObligation={() => { setQuickMenuOpen(false); setQuickObligationOpen(true) }}
         onSavings={() => { setQuickMenuOpen(false); setPlanningTab('ahorro'); navigate('planificacion') }}
+      />}
+      {selectedQuickPaymentExpense && spaces.selectedSpace && <QuickRecurringPayment
+        key={`${spaces.selectedSpace.id}:${selectedMonth}:${selectedQuickPaymentExpense.id}`}
+        obligation={selectedQuickPaymentExpense}
+        month={selectedMonth}
+        spaceName={spaces.selectedSpace.name}
+        categories={transactions.categories}
+        isAlreadyPaid={quickPaymentAlreadyPaid}
+        validityEnabled={recurringExpenses.validityEnabled}
+        creditCardEnabled={creditCard.enabled}
+        onClose={() => setQuickPayExpenseId(null)}
+        onFullOptions={() => { setQuickPayExpenseId(null); setPlanningTab('obligaciones'); navigate('planificacion') }}
+        onCheckCardPaid={creditCard.checkCardPaidExpenses}
+        onRecordPayments={recurringExpenses.recordPayments}
+        onPaymentsRecorded={refreshAfterRecurringPayments}
       />}
       {quickObligationOpen && <QuickObligationForm
         spaceName={spaces.selectedSpace?.name ?? null}
@@ -477,7 +503,7 @@ function NavButton({ item, active, onClick }: { item: { id: Section; label: stri
   return <button className={`nav-button ${active ? 'active' : ''}`} onClick={onClick}><Icon name={item.icon} /><span>{item.label}</span></button>
 }
 
-function Home({ userFirstName, spaces, transactions, budget, recurringExpenses, paidRecurringCardIds, summary, freeMoney, accumulated, userId, month, onMonthChange, notice, onUpdate, onDelete, onOpenForm, onOpenSettings, userInitials, onOpenPlanning, onOpenObligations, onOpenMovements, onRetryFinancialData, movements, movementsLoading, movementsError, onRetryMovements, creditCardError, onRetryCreditCard, creditCardEnabled, creditCardDebtCents, onOpenCreditCard }: { userFirstName: string | null; spaces: ReturnType<typeof useSpaces>; transactions: ReturnType<typeof useTransactions>; budget: ReturnType<typeof useBudget>; recurringExpenses: ReturnType<typeof useRecurringExpenses>; paidRecurringCardIds: string[]; summary: ReturnType<typeof summarizeMonth>; freeMoney: ReturnType<typeof useFreeMoney>; accumulated: ReturnType<typeof useAccumulatedBalance>; userId: string; month: string; onMonthChange: (month: string) => void; notice: string | null; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction']; onOpenForm: () => void; onOpenSettings: () => void; userInitials: string; onOpenPlanning: () => void; onOpenObligations: () => void; onOpenMovements: () => void; onRetryFinancialData: () => void; movements: MovementItem[]; movementsLoading: boolean; movementsError: string | null; onRetryMovements: () => void; creditCardError: string | null; onRetryCreditCard: () => void; creditCardEnabled: boolean; creditCardDebtCents: bigint; onOpenCreditCard: () => void }) {
+function Home({ userFirstName, spaces, transactions, budget, recurringExpenses, paidRecurringCardIds, summary, freeMoney, accumulated, userId, month, onMonthChange, notice, onUpdate, onDelete, onOpenForm, onOpenSettings, userInitials, onOpenPlanning, onOpenObligations, onQuickPay, onOpenMovements, onRetryFinancialData, movements, movementsLoading, movementsError, onRetryMovements, creditCardError, onRetryCreditCard, creditCardEnabled, creditCardDebtCents, onOpenCreditCard }: { userFirstName: string | null; spaces: ReturnType<typeof useSpaces>; transactions: ReturnType<typeof useTransactions>; budget: ReturnType<typeof useBudget>; recurringExpenses: ReturnType<typeof useRecurringExpenses>; paidRecurringCardIds: string[]; summary: ReturnType<typeof summarizeMonth>; freeMoney: ReturnType<typeof useFreeMoney>; accumulated: ReturnType<typeof useAccumulatedBalance>; userId: string; month: string; onMonthChange: (month: string) => void; notice: string | null; onUpdate: ReturnType<typeof useTransactions>['updateTransaction']; onDelete: ReturnType<typeof useTransactions>['deleteTransaction']; onOpenForm: () => void; onOpenSettings: () => void; userInitials: string; onOpenPlanning: () => void; onOpenObligations: () => void; onQuickPay: (expenseId: string) => void; onOpenMovements: () => void; onRetryFinancialData: () => void; movements: MovementItem[]; movementsLoading: boolean; movementsError: string | null; onRetryMovements: () => void; creditCardError: string | null; onRetryCreditCard: () => void; creditCardEnabled: boolean; creditCardDebtCents: bigint; onOpenCreditCard: () => void }) {
   const budgetProgress = budget.budget ? calculateBudgetProgress(budget.budget.amount, summary.expenseCents) : null
   const [year, monthNumber] = month.split('-').map(Number)
   const paidIds = new Set([
@@ -506,7 +532,7 @@ function Home({ userFirstName, spaces, transactions, budget, recurringExpenses, 
     <section className="ux-upcoming" aria-labelledby="ux-upcoming-title">
       <div className="home-section-heading"><h2 id="ux-upcoming-title">Próximos pagos</h2><button type="button" className="text-button" onClick={onOpenObligations}>Ver todos</button></div>
       {recurringExpenses.isLoading ? <p className="ux-upcoming-state">Cargando obligaciones…</p> : recurringExpenses.error ? <p className="ux-upcoming-state" role="alert">No se pudieron consultar los pagos pendientes.</p> : pending.length === 0 ? <p className="ux-upcoming-state">No tienes obligaciones pendientes para este mes.</p> :
-        <div className="ux-upcoming-list">{pending.map((obligation) => <button key={obligation.id} type="button" className="ux-upcoming-item" onClick={onOpenObligations}>
+        <div className="ux-upcoming-list">{pending.map((obligation) => <button key={obligation.id} type="button" className="ux-upcoming-item" onClick={() => onQuickPay(obligation.id)}>
           <span className="ux-upcoming-symbol" aria-hidden="true">📅</span>
           <span className="ux-upcoming-text"><strong>{obligation.name}</strong><small>{obligation.due < todayInPeru ? 'Venció' : 'Vence'} {new Date(`${obligation.due}T12:00:00`).toLocaleDateString('es-PE', { day: 'numeric', month: 'short' })}</small></span>
           <strong className="ux-upcoming-money">{formatPen(toCents(getEffectiveRecurringAmount(obligation)))}</strong>

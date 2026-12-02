@@ -23,7 +23,10 @@ values
 (current_setting('app.expense_id')::uuid,date '2026-11-01','future','Internet',100,16),
 (current_setting('app.expense_id')::uuid,date '2026-12-01','month','Internet diciembre',120,17);
 
-do $$
+-- La función auxiliar es privada: consultar su resultado solo con rol
+-- administrativo, no conceder EXECUTE a los usuarios de la Data API.
+reset role;
+do $
 declare expense_id uuid:=current_setting('app.expense_id')::uuid;
 begin
   if public.effective_recurring_planned_amount(expense_id,2026,10::smallint,90::numeric) <> 90
@@ -31,7 +34,8 @@ begin
     or public.effective_recurring_planned_amount(expense_id,2026,12::smallint,90::numeric) <> 120
     or public.effective_recurring_planned_amount(expense_id,2027,1::smallint,90::numeric) <> 100
   then raise exception 'Error de precedencia temporal de importe'; end if;
-end $$;
+end $;
+set local role authenticated;
 
 -- Un pago de S/90 en diciembre debe ser rechazado porque diciembre tiene S/120.
 do $$

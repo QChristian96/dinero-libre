@@ -109,3 +109,12 @@ npm run dev
 ## Criterio de aceptación final
 No fusionar ni desplegar hasta que **todos los bloqueos obligatorios** estén confirmados. 
 Si se decide publicar un alcance menor, marcar los puntos no incluidos explícitamente como diferidos y no activar funciones dependientes de migraciones no verificadas.
+
+
+## Actualización de aceptación manual — 02/12/2026 (confirmación posterior)
+- [x] Presupuestos globales y por categoría: cambio de diciembre/enero y personal/compartido sin guardar datos del período anterior.
+- [x] Ingresos y gastos: pruebas de separación por espacios y meses, sin duplicados ni mezclas en estadísticas, confirmadas por el propietario. Esta prueba no sustituye una regresión específica de edición/eliminación concurrente con dos usuarios.
+- [x] «Lo pagaré después»: pruebas manuales de compra, abonos, meses y aislamiento entre espacios, confirmadas por el propietario. La corrección de compras con abonos sigue bloqueada por diseño y requiere procedimiento futuro de reversión segura.
+- [x] PWA: aviso de nueva versión en el mismo origen, formulario sin guardar conservado, «Más tarde» sin recarga y «Actualizar» con nueva versión funcionando; confirmado por el propietario. El resto de pruebas de responsividad/rendimiento y caché en dispositivos reales permanece sujeto al checklist específico.
+- [ ] Bloqueantes técnicos todavía sin cerrar: comparación reproducible del esquema 001–017 en entorno aislado, respaldo restaurable y conciliación 001–013; revisión de permisos de `public.rls_auto_enable()` y advertencias de Auth; regresiones de seguridad pendientes. No ejecutar `db push` ni `migration repair` remotamente sin aprobación.
+- [ ] Decisión final de merge y publicación, tras actualizar CI sobre el commit definitivo.

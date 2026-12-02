@@ -678,9 +678,10 @@ function EmptySection({ section, onOpenForm, onSignOut }: { section: Section; on
   return <section className="empty-page"><p className="eyebrow">PRÓXIMAMENTE</p><h1>{content[0]}</h1><div className="empty-illustration"><Icon name={section === 'movimientos' ? 'movement' : section === 'planificacion' ? 'chart' : 'settings'} size={34} /></div><h2>Aún no hay nada por aquí</h2><p>{content[1]}</p>{section === 'movimientos' && <button className="new-movement" onClick={onOpenForm}><Icon name="plus" size={19} /> Registrar movimiento</button>}{section === 'configuracion' && <button className="new-movement" onClick={onSignOut}>Cerrar sesión</button>}</section>
 }
 
-function MovementForm({ initialType, spaceName, categories, recentTransactions, creditCardEnabled, creditCardName, hasCreditCard, creditCardLoading, creditCardError, onClose, onSubmit, onSubmitCard }: { initialType: TransactionType; spaceName: string; categories: Category[]; recentTransactions: FinancialTransaction[]; creditCardEnabled: boolean; creditCardName: string | null; hasCreditCard: boolean; creditCardLoading: boolean; creditCardError: string | null; onClose: () => void; onSubmit: (input: TransactionInput) => Promise<string | null>; onSubmitCard: (input: Omit<CreditCardConsumptionInput, 'recurring_expense_id'>) => Promise<string | null> }) {
+function MovementForm({ initialType, spaceName, categories, recentTransactions, creditCardEnabled, creditCardName, hasCreditCard, creditCardLoading, creditCardError, deferredEnabled, onClose, onSubmit, onSubmitDeferred, onSubmitCard }: { initialType: TransactionType; spaceName: string; categories: Category[]; recentTransactions: FinancialTransaction[]; creditCardEnabled: boolean; creditCardName: string | null; hasCreditCard: boolean; creditCardLoading: boolean; creditCardError: string | null; deferredEnabled: boolean; onClose: () => void; onSubmit: (input: TransactionInput) => Promise<string | null>; onSubmitDeferred: (input: Parameters<ReturnType<typeof useDeferredPurchases>['createPurchase']>[0]) => Promise<string | null>; onSubmitCard: (input: Omit<CreditCardConsumptionInput, 'recurring_expense_id'>) => Promise<string | null> }) {
   const [transactionType, setTransactionType] = useState<TransactionType>(initialType)
-  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'credit_card'>('cash')
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'credit_card' | 'deferred'>('cash')
+  const [dueOn, setDueOn] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [mealType, setMealType] = useState<MealType | ''>('')
   const [amount, setAmount] = useState('')
@@ -700,6 +701,7 @@ function MovementForm({ initialType, spaceName, categories, recentTransactions, 
     .filter((category): category is Category => Boolean(category))
   const datePreset = getDatePreset(date, today, yesterday)
   const usingCreditCard = creditCardEnabled && transactionType === 'expense' && paymentMethod === 'credit_card'
+  const usingDeferred = deferredEnabled && transactionType === 'expense' && paymentMethod === 'deferred'
   const showMealType = CATEGORY_BUDGETS_ENABLED && transactionType === 'expense' && categoryId === 'alimentacion'
 
   useEffect(() => {
@@ -737,6 +739,10 @@ function MovementForm({ initialType, spaceName, categories, recentTransactions, 
       setError('Selecciona una fecha válida para el movimiento.')
       return
     }
+    if (usingDeferred && dueOn && dueOn < date) {
+      setError('La fecha prevista de pago debe ser igual o posterior a la compra.')
+      return
+    }
     if (usingCreditCard && !hasCreditCard) {
       setError('Configura tu tarjeta en Planificación → Tarjeta antes de registrar un gasto con TC.')
       return
@@ -747,7 +753,16 @@ function MovementForm({ initialType, spaceName, categories, recentTransactions, 
     setError(null)
     let result: string | null
     try {
-      result = usingCreditCard
+      result = usingDeferred
+        ? await onSubmitDeferred({
+          amount: numericAmount,
+          category_id: categoryId,
+          description: description.trim() || null,
+          occurred_on: date,
+          due_on: dueOn || null,
+          idempotency_key: idempotencyKey,
+        })
+        : usingCreditCard
         ? await onSubmitCard({
           amount_cents: toCents(amount.trim().replace(',', '.')).toString(),
           category_id: categoryId,
@@ -793,17 +808,19 @@ function MovementForm({ initialType, spaceName, categories, recentTransactions, 
               <button type="button" className={transactionType === 'expense' ? 'selected' : ''} onClick={() => selectType('expense')} disabled={isSaving}>Gasto</button>
               <button type="button" className={transactionType === 'income' ? 'selected' : ''} onClick={() => selectType('income')} disabled={isSaving}>Ingreso</button>
             </div>
-            {creditCardEnabled && transactionType === 'expense' && (
+            {(creditCardEnabled || deferredEnabled) && transactionType === 'expense' && (
               <fieldset className="payment-method-fieldset">
-                <legend>Medio de pago</legend>
+                <legend>¿Cómo pagaste?</legend>
                 <div className="payment-method-toggle" role="group" aria-label="Medio de pago del gasto">
-                  <button type="button" aria-pressed={paymentMethod === 'cash'} className={paymentMethod === 'cash' ? 'selected' : ''} onClick={() => { setPaymentMethod('cash'); setError(null) }} disabled={isSaving}>Efectivo/débito</button>
-                  <button type="button" aria-pressed={paymentMethod === 'credit_card'} className={paymentMethod === 'credit_card' ? 'selected' : ''} onClick={() => { setPaymentMethod('credit_card'); setError(null) }} disabled={isSaving || !hasCreditCard}>Tarjeta de crédito</button>
+                  <button type="button" aria-pressed={paymentMethod === 'cash'} className={paymentMethod === 'cash' ? 'selected' : ''} onClick={() => { setPaymentMethod('cash'); setError(null) }} disabled={isSaving}>Con mi dinero</button>
+                  {deferredEnabled && <button type="button" aria-pressed={paymentMethod === 'deferred'} className={paymentMethod === 'deferred' ? 'selected' : ''} onClick={() => { setPaymentMethod('deferred'); setError(null) }} disabled={isSaving}>Lo pagaré después</button>}
+                  {creditCardEnabled && <button type="button" aria-pressed={paymentMethod === 'credit_card'} className={paymentMethod === 'credit_card' ? 'selected' : ''} onClick={() => { setPaymentMethod('credit_card'); setError(null) }} disabled={isSaving || !hasCreditCard}>Tarjeta de crédito</button>}
                 </div>
+                {usingDeferred && <small>La compra contará como gasto ahora, pero tu efectivo no disminuirá hasta que hagas un abono.</small>}
                 {usingCreditCard && <small>{creditCardName ? `Se registrará en ${creditCardName}. ` : ''}Se sumará a la deuda TC sin salida inmediata de efectivo.</small>}
-                {!hasCreditCard && creditCardLoading && <small>Cargando tarjeta de crédito…</small>}
-                {!hasCreditCard && !creditCardLoading && creditCardError && <small>{creditCardError}</small>}
-                {!hasCreditCard && !creditCardLoading && !creditCardError && <small>Configura tu tarjeta en Planificación → Tarjeta para usarla aquí.</small>}
+                {!hasCreditCard && creditCardEnabled && creditCardLoading && <small>Cargando tarjeta de crédito…</small>}
+                {!hasCreditCard && creditCardEnabled && !creditCardLoading && creditCardError && <small>{creditCardError}</small>}
+                {!hasCreditCard && creditCardEnabled && !creditCardLoading && !creditCardError && <small>Configura tu tarjeta en Planificación → Tarjeta para usarla aquí.</small>}
               </fieldset>
             )}
             <label className="amount-field compact-amount">Importe <div><span>S/</span><input value={amount} onChange={(event) => { setAmount(event.target.value); setError(null) }} inputMode="decimal" placeholder="0.00" autoFocus disabled={isSaving} /></div></label>
@@ -813,6 +830,7 @@ function MovementForm({ initialType, spaceName, categories, recentTransactions, 
               <span className="select-wrap category-select-secondary"><select value={categoryId} onChange={(event) => selectCategory(event.target.value)} disabled={isSaving} required><option value="" disabled>{categories.length === 0 ? 'Cargando categorías…' : 'Ver todas las categorías'}</option>{availableCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select><Icon name="chevron" size={17} /></span>
             </fieldset>
 
+            {usingDeferred && <label className="amount-field compact-amount">¿Cuándo piensas pagarlo? (opcional)<input type="date" value={dueOn} min={date} onChange={(event) => { setDueOn(event.target.value); setError(null) }} disabled={isSaving}/></label>}
             {showMealType && <fieldset className="meal-type-fieldset"><legend>Tipo de alimentación <small>opcional</small></legend><div className="meal-type-toggle"><button type="button" className={mealType === '' ? 'selected' : ''} onClick={() => setMealType('')} disabled={isSaving}>Sin tipo</button>{MEAL_TYPE_OPTIONS.map((option) => <button type="button" className={mealType === option.value ? 'selected' : ''} key={option.value} onClick={() => setMealType(option.value)} disabled={isSaving}>{option.shortLabel}</button>)}</div></fieldset>}
 
             <fieldset className="date-fieldset"><legend>Fecha</legend><div className="date-presets"><button type="button" className={datePreset === 'today' ? 'selected' : ''} onClick={() => { setDate(today); setError(null) }} disabled={isSaving}>Hoy</button><button type="button" className={datePreset === 'yesterday' ? 'selected' : ''} onClick={() => { setDate(yesterday); setError(null) }} disabled={isSaving}>Ayer</button><button type="button" className={datePreset === 'other' ? 'selected' : ''} onClick={() => setDate('')} disabled={isSaving}>Otra fecha</button></div>{datePreset === 'other' && <span className="input-with-icon other-date"><input type="date" value={date} onChange={(event) => { setDate(event.target.value); setError(null) }} disabled={isSaving} required /><Icon name="calendar" size={17} /></span>}</fieldset>

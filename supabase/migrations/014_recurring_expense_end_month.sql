@@ -32,9 +32,7 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  if new.ends_on is null then
-    return new;
-  end if;
+  if new.ends_on is null then return new; end if;
 
   if exists (
     select 1 from public.recurring_expense_payments p
@@ -44,8 +42,12 @@ begin
     select 1 from public.credit_card_recurring_expense_payments cp
     where cp.recurring_expense_id = new.id
       and make_date(cp.year, cp.month, 1) > new.ends_on
+  ) or exists (
+    select 1 from public.recurring_expense_monthly_amounts am
+    where am.recurring_expense_id = new.id
+      and make_date(am.year, am.month, 1) > new.ends_on
   ) then
-    raise exception 'Cannot end recurring expense before an existing payment'
+    raise exception 'Cannot end recurring expense before existing payments or monthly amounts'
       using errcode = '23514';
   end if;
   return new;
@@ -123,32 +125,4 @@ create trigger reject_monthly_amount_after_recurring_end
   for each row execute function public.reject_monthly_amount_after_recurring_end();
 
 -- No acortar el fin si existen previsiones mensuales posteriores.
-create or replace function public.validate_recurring_end_month()
-returns trigger
-language plpgsql
-set search_path = ''
-as $$
-begin
-  if new.ends_on is null then return new; end if;
 
-  if exists (
-    select 1 from public.recurring_expense_payments p
-    where p.recurring_expense_id = new.id
-      and make_date(p.year, p.month, 1) > new.ends_on
-  ) or exists (
-    select 1 from public.credit_card_recurring_expense_payments cp
-    where cp.recurring_expense_id = new.id
-      and make_date(cp.year, cp.month, 1) > new.ends_on
-  ) or exists (
-    select 1 from public.recurring_expense_monthly_amounts am
-    where am.recurring_expense_id = new.id
-      and make_date(am.year, am.month, 1) > new.ends_on
-  ) then
-    raise exception 'Cannot end recurring expense before existing payments or monthly amounts'
-      using errcode = '23514';
-  end if;
-  return new;
-end;
-$$;
-
-revoke all on function public.validate_recurring_end_month() from public, anon, authenticated;

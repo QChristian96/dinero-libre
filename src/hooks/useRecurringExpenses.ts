@@ -111,7 +111,14 @@ export function useRecurringExpenses(spaceId: string | null, monthValue: string)
   }, [refresh, spaceId])
   const updateExpense = useCallback(async (id: string, input: RecurringExpenseInput) => {
     if (!supabase) return 'No pudimos actualizar la obligación.'
-    const payload = RECURRING_END_MONTH_ENABLED ? input : RECURRING_VALIDITY_ENABLED ? { name: input.name, planned_amount: input.planned_amount, due_day: input.due_day, is_active: input.is_active, amount_mode: input.amount_mode, starts_on: input.starts_on } : toLegacyInput(input)
+    // En modo versionado este método solo gestiona estado/vigencia. Editar
+    // nombre, importe o vencimiento debe usar saveConfiguration y nunca
+    // sobrescribir la configuración base desde una vista mensual.
+    const payload = RECURRING_CONFIGURATION_VERSIONS_ENABLED
+      ? { is_active: input.is_active, ends_on: input.ends_on ?? null }
+      : RECURRING_END_MONTH_ENABLED ? input
+        : RECURRING_VALIDITY_ENABLED ? { name: input.name, planned_amount: input.planned_amount, due_day: input.due_day, is_active: input.is_active, amount_mode: input.amount_mode, starts_on: input.starts_on }
+          : toLegacyInput(input)
     const { data, error } = await supabase.from('recurring_expenses').update(payload).eq('id', id).select('id')
     if (error) {
       if (/cannot be cleared/i.test(error.message)) return 'El mes de inicio ya definido no puede quedar vacío.'

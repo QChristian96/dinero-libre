@@ -32,9 +32,7 @@ export function useDeferredPurchases(spaceId: string | null) {
     }
     setState((previous) => ({ ...previous, scope, isLoading: true, error: null }))
     const purchaseResult = await supabase.from('deferred_purchases')
-      .select(DEFERRED_CORRECTIONS_ENABLED
-        ? 'id, space_id, amount, category_id, description, occurred_on, due_on, created_by, created_at, status, updated_at'
-        : 'id, space_id, amount, category_id, description, occurred_on, due_on, created_by, created_at')
+      .select('id, space_id, amount, category_id, description, occurred_on, due_on, created_by, created_at, status, updated_at')
       .eq('space_id', spaceId)
       .order('occurred_on', { ascending: false })
     if (!current()) return false

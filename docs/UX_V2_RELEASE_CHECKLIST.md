@@ -10,12 +10,13 @@ Estado: **candidato a validación**, NO se considera publicado ni completamente 
 - [x] Plan > Obligaciones: **Pagar** abre hoja de pago rápido. **Nueva** usa alta compacta. Pago por lotes queda como opción secundaria.
 - [x] Plan > Ahorro: reserva mensual con vista de importe y un formulario corto.
 - [x] Obligaciones: advertencia de nombre parecido, filtro **Archivadas**, reactivación, y eliminación protegida por FK de pagos.
-- [x] Código de **Solo este mes** bajo `VITE_RECURRING_END_MONTH_ENABLED` y migración SQL 014 preparada, sin aplicar.
+- [x] Código de **Solo este mes** bajo `VITE_RECURRING_END_MONTH_ENABLED`; la migración 014 está aplicada, aún pendiente de validar en la interfaz.
 - [x] Cálculo de reserva deja de considerar obligaciones fuera de su vigencia cuando está habilitada la bandera.
 - [x] GitHub Actions: lint, build, tests financieros automáticos en la rama.
+- [x] Versionado de nombre, importe base y vencimiento por **solo este mes** o **desde este mes** preparado en código detrás de `VITE_RECURRING_CONFIGURATION_VERSIONS_ENABLED`. Migración 015 aplicada y SQL de pagos en efectivo/TC verificado con ROLLBACK.
 
 ## Bloqueos para cerrar o fusionar a main
-- [x] GitHub Actions validó lint, build y tests financieros en el commit `65524c5` (run 46819505438). **Los commits posteriores requieren su propio resultado verde**.
+- [x] GitHub Actions validó lint, build y tests financieros también en la evolución con 015 (run 46826266430, commit e1861cc). **Comprobar nuevamente los últimos commits documentales y del hook antes de fusionar**.
 - [ ] Probar mobile (400 × 832 y 360 × 740) y desktop. Revisar FAB, formularios, cierre de modal, navegación al cambiar de mes y espacio.
 - [ ] Validar **Gasto/Ingreso**: efectivo/débito y tarjeta (si habilitada), categorización, edición, duplicados, y resultados de saldo.
 - [ ] Validar obligaciones en espacio de prueba: alta, pago fijo y variable, histórico, bloqueo de pago duplicado, archivado y eliminación sin historial.
@@ -24,12 +25,13 @@ Estado: **candidato a validación**, NO se considera publicado ni completamente 
 - [x] Se aplicó la migración 014 directamente al Supabase remoto **dinero-libre** con autorización explícita del propietario (versión remota `20261202060224`). Se ejecutó la prueba SQL transaccional 014 terminando en `ROLLBACK`, sin errores; recuentos de datos sin variación.
 - [ ] Probar desde la aplicación con `VITE_RECURRING_END_MONTH_ENABLED=true`, especialmente alta y pago de una obligación de un mes, sin confundirla con la migración de base.
 - [ ] Validar el flujo completo desde la UI para una obligación de diciembre 2026, ausencia en enero 2027, cierre desde el próximo mes y un pago con tarjeta. La prueba SQL 014 cubrió efectivo, fechas y rechazo fuera de vigencia; todavía falta la validación TC y de interfaz.
+- [ ] Probar en interfaz la edición temporal tras habilitar `VITE_RECURRING_CONFIGURATION_VERSIONS_ENABLED=true`: editar noviembre/diciembre/enero, registrar pago fijo, volver al pasado, confirmar nombre/importe/día y protección de duplicados.
 - [ ] Validar PWA, carga sin conexión, recarga y rutas en entorno de prueba, sin comprometer la versión estable.
 - [ ] Revisar rendimiento en red móvil y refrescos redundantes de Supabase (captura DevTools mostró múltiples consultas y una respuesta 409 durante una operación anterior; investigar antes de release si se repite).
 - [ ] Revisar el historial entre meses: los pagos reales no deben reescribirse ni mostrarse como deuda nueva.
 
 ## Pendientes de producto que NO deben pasar inadvertidos
-1. **Versionado efectivo de nombre, monto base y día de vencimiento**: pendiente; el estado actual de `recurring_expenses` puede proyectarse retrospectivamente sobre meses anteriores. Nunca prometer historial de configuración totalmente inmutable mientras esto siga así.
+1. **Versionado efectivo de nombre, monto base y día de vencimiento**: incorporado en la migración 015 y conectado al frontend bajo bandera, pendiente de validación manual de pantalla. Las ediciones históricas anteriores a 015 no pueden reconstruirse; `is_active` tampoco tiene historial retroactivo.
 2. **Finalización de obligación «Desde el próximo mes»**: preparada en la UI con `ends_on` y bandera 014; pendiente de pruebas y despliegue. `is_active` sigue sin reconstruir las desactivaciones antiguas.
 3. **Metas de ahorro individuales**: pendiente, distinto de la reserva global `monthly_savings`. No llamarlas metas en la UI hasta modelar su relación con el saldo y las reservas.
 4. **Atrasos de meses anteriores**: Inicio presenta los pendientes del mes seleccionado; no consolida una cartera de deudas históricas. No perderlos silenciosamente al cambiar el mes.
@@ -38,11 +40,11 @@ Estado: **candidato a validación**, NO se considera publicado ni completamente 
 ## Seguridad de migraciones
 - La migración `014_recurring_expense_end_month.sql` exige 010, 011 y 012. **Confirmado: aplicada en el proyecto conectado `dinero-libre`**. Sus tablas dependientes existen; la migración se registró en el historial del servidor, pero el historial previo 001–013 sigue sin aparecer como migraciones administradas.
 - En la rama, el frontend tiene **desactivada** la función mientras `VITE_RECURRING_END_MONTH_ENABLED` no sea `true`. La base ya admite `ends_on`, pero debe probarse la interfaz antes de llevar la nueva bandera al despliegue público.
-- Después de validar 014 en base de prueba, confirmar historial migratorio, rollback/restore y entorno correcto antes de habilitar la bandera.
+- 014 y 015 están aplicadas directamente al proyecto remoto con autorización. Sus pruebas SQL pasaron bajo BEGIN/ROLLBACK y verificaciones posteriores, pero siguen pendientes las pruebas funcionales de la interfaz.
 - Nunca ejecutar pruebas de rollback contra producción, y no limpiar datos al validar sin aprobación explícita.
-- La migración 014 se aplicó con autorización explícita en la base remota `dinero-libre`; `main` y las credenciales no se modificaron.
-- **Antes de 014**: no existía `ends_on` ni historial de migraciones administradas. **Después de 014**: existe `ends_on`; triggers de efectivo, TC e importes mensuales presentes; `supabase_migrations.schema_migrations` contiene la entrada de 014 solamente. **No usar `db push` sin reconciliar 001–013**. No se generó ni verificó un backup restaurable con las herramientas conectadas.
-- No existe rama de desarrollo Supabase conectada al proyecto. Una nueva rama puede tener costo; no crearla automáticamente sin autorización. Validar 014 en un ambiente de prueba aislado antes de aplicar a la base actual.
+- Las migraciones 014 y 015 se aplicaron con autorización previa para trabajar directamente en el proyecto remoto `dinero-libre`; `main` y las credenciales no se modificaron. Versiones registradas: `20261202060224` y `20261202063923`.
+- **Historial remoto**: `supabase_migrations.schema_migrations` muestra 014 y 015, pero **no 001–013**. No ejecutar `db push` sin reconciliar esta diferencia. No se generó ni verificó un backup restaurable con las herramientas conectadas.
+- No existe rama de desarrollo Supabase conectada al proyecto. Las pruebas 014/015 se ejecutaron en transacciones con ROLLBACK sobre la base remota bajo autorización, y se revisó la conservación de datos; no existe sustituto de una prueba integral con cliente y respaldo.
 
 ## Comandos locales (Git Bash)
 

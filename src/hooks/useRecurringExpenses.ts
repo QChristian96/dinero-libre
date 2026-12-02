@@ -108,6 +108,26 @@ export function useRecurringExpenses(spaceId: string | null, monthValue: string)
     if (!data?.length) return 'No pudimos actualizar la obligación. Es posible que ya no tengas permiso.'
     refresh(); return null
   }, [refresh])
+  // Borrado definitivo: las FK de pagos históricos (efectivo y TC) lo impiden.
+  // No borramos gastos vinculados ni deshacemos pagos. Para registros con historial
+  // se usa is_active=false, que los conserva y permite ocultarlos del listado normal.
+  const deleteExpense = useCallback(async (id: string) => {
+    if (!supabase || !spaceId) return 'Selecciona un espacio antes de eliminar una obligación.'
+    const { data, error } = await supabase.from('recurring_expenses')
+      .delete()
+      .eq('id', id)
+      .eq('space_id', spaceId)
+      .select('id')
+    if (error) {
+      if (error.code === '23503' || /foreign key|violates.*constraint/i.test(error.message)) {
+        return 'Esta obligación tiene pagos vinculados y no puede eliminarse. Usa «Dejar de usar» para conservar el historial.'
+      }
+      return 'No pudimos eliminar la obligación. Revisa los permisos e inténtalo nuevamente.'
+    }
+    if (!data?.length) return 'La obligación ya no existe o no tienes permiso para eliminarla.'
+    refresh()
+    return null
+  }, [refresh, spaceId])
   const linkPayment = useCallback(async (recurringExpenseId: string, transactionId: string) => {
     if (!supabase) return 'No pudimos vincular el pago.'
     const { error } = await supabase.from('recurring_expense_payments').insert({ recurring_expense_id: recurringExpenseId, year, month, transaction_id: transactionId })
@@ -187,5 +207,5 @@ export function useRecurringExpenses(spaceId: string | null, monthValue: string)
   }, [])
 
   const isCurrentSpace = state.spaceId === spaceId
-  return { ...state, expenses: isCurrentSpace ? state.expenses : [], payments: isCurrentSpace ? state.payments : [], monthlyAmounts: isCurrentSpace ? state.monthlyAmounts : [], isLoading: state.isLoading || !isCurrentSpace, isRecordingPayments, validityEnabled: RECURRING_VALIDITY_ENABLED, monthlyAmountsEnabled: RECURRING_MONTHLY_AMOUNTS_ENABLED, refresh, reload, createExpense, updateExpense, saveMonthlyAmount, linkPayment, unlinkPayment, recordPayments }
+  return { ...state, expenses: isCurrentSpace ? state.expenses : [], payments: isCurrentSpace ? state.payments : [], monthlyAmounts: isCurrentSpace ? state.monthlyAmounts : [], isLoading: state.isLoading || !isCurrentSpace, isRecordingPayments, validityEnabled: RECURRING_VALIDITY_ENABLED, monthlyAmountsEnabled: RECURRING_MONTHLY_AMOUNTS_ENABLED, refresh, reload, createExpense, updateExpense, deleteExpense, saveMonthlyAmount, linkPayment, unlinkPayment, recordPayments }
 }
